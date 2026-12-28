@@ -52,4 +52,12 @@ The version number is still 1.8.3.1, so download it again if you have an earlier
 - The Explorer Drone no longer disappears if you hold the button a moment too long.
 - The other drag wands (Wand of Construction, Magick Wand and similar) start once per use instead of many times per click.
 
+**28 December 2026, Magic Storage and Fargowiltas fix**
+
+The version numbers are unchanged (Magic Storage 0.7.0.11, Fargowiltas 3.4.0.1), so download both again if you have earlier copies.
+
+- Magic Storage: taking items out through the crafting screen on a server no longer causes a read error, and closing the window before the server answers no longer causes a null error.
+- Fargowiltas: the World Token works on servers. Before, right-clicking it could kick the player and leave the character in Journey mode. The server now changes the world and all players together. Tested with one player on a private server, and in single player.
+- Everyone on a server needs this Fargowiltas file, because it adds a network message.
+
 Everyone who plays together needs the same versions. Usable items were tested on a private server and the main Fargowiltas fixes also in single player.

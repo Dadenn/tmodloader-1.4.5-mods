@@ -1,5 +1,5 @@
 diff --git a/Common/IO/NetCompression.cs b/Common/IO/NetCompression.cs
-index c6e0a6e..80703cd 100644
+index c6e0a6ec6c89a454d4730dcd4fbbaad8963f4dc0..80703cd3476072f42d2d46ec09b89c21752477db 100644
 --- a/Common/IO/NetCompression.cs
 +++ b/Common/IO/NetCompression.cs
 @@ -1,4 +1,4 @@
@@ -32,7 +32,7 @@ index c6e0a6e..80703cd 100644
  			decompression.CopyTo(decompressed);
  			return decompressed.ToArray();
 diff --git a/Common/Systems/MagicCache.cs b/Common/Systems/MagicCache.cs
-index 560713b..38fc104 100644
+index 560713ba39268010c233a37fb12298310046059f..38fc104d50b1a4f8d0a526bfefb468b1dd5c866a 100644
 --- a/Common/Systems/MagicCache.cs
 +++ b/Common/Systems/MagicCache.cs
 @@ -42,7 +42,7 @@ public class MagicCache : ModSystem
@@ -63,7 +63,7 @@ index 560713b..38fc104 100644
  				if (!hasTile.TryGetValue(tile, out var list))
  					hasTile[tile] = list = new();
 diff --git a/Common/Systems/MagicRecipes.cs b/Common/Systems/MagicRecipes.cs
-index bc9177e..554ef27 100644
+index bc9177e0e97e18fcf86cf9274507dfbc5cb18ac4..554ef27862c1599aa1744f72dbe53a8e222c02b7 100644
 --- a/Common/Systems/MagicRecipes.cs
 +++ b/Common/Systems/MagicRecipes.cs
 @@ -57,83 +57,67 @@ namespace MagicStorage.Common.Systems {
@@ -226,7 +226,7 @@ index bc9177e..554ef27 100644
  	}
  }
 diff --git a/Common/Systems/MagicUI.cs b/Common/Systems/MagicUI.cs
-index 731dfb5..8387a3d 100644
+index 731dfb5c73a6d6bce367249fc6291567dd68dc69..8387a3de68f1165f93c25063299bb95ea96ae987 100644
 --- a/Common/Systems/MagicUI.cs
 +++ b/Common/Systems/MagicUI.cs
 @@ -382,7 +382,7 @@ public class MagicUI : ModSystem
@@ -239,7 +239,7 @@ index 731dfb5..8387a3d 100644
  			pendingClose = false;
  		} else if (pendingClose) {
 diff --git a/Common/Systems/Netcode.cs b/Common/Systems/Netcode.cs
-index 88aaa13..f8f9f98 100644
+index 88aaa1371ba4f456b857b5a21ceff77db100ff22..f8f9f9803a11e07704f9ba7950e77c5f2b706bd1 100644
 --- a/Common/Systems/Netcode.cs
 +++ b/Common/Systems/Netcode.cs
 @@ -78,7 +78,7 @@ namespace MagicStorage.Common.Systems {
@@ -252,7 +252,7 @@ index 88aaa13..f8f9f98 100644
  
  				if (item.stack <= 0)
 diff --git a/Common/Systems/RecurrentRecipes/AvailableRecipeObjects.cs b/Common/Systems/RecurrentRecipes/AvailableRecipeObjects.cs
-index e40d34f..a7a88ac 100644
+index e40d34f3e4230347002252a8c3897ddddba11fea..a7a88ac677321c06b2884869cfa4b2372ccb2e0c 100644
 --- a/Common/Systems/RecurrentRecipes/AvailableRecipeObjects.cs
 +++ b/Common/Systems/RecurrentRecipes/AvailableRecipeObjects.cs
 @@ -33,7 +33,7 @@ namespace MagicStorage.Common.Systems.RecurrentRecipes {
@@ -274,7 +274,7 @@ index e40d34f..a7a88ac 100644
  						if (TryGetIngredientQuantity(groupItem, out quantity)) {
  							stack += quantity;
 diff --git a/Common/Systems/RecurrentRecipes/OrderedRecipeTree.cs b/Common/Systems/RecurrentRecipes/OrderedRecipeTree.cs
-index 647060c..f7442c2 100644
+index 647060c2f4e66fae26cfe213b7618200dab6863d..f7442c226a9cd6cd99c8706c456ce33cad726fce 100644
 --- a/Common/Systems/RecurrentRecipes/OrderedRecipeTree.cs
 +++ b/Common/Systems/RecurrentRecipes/OrderedRecipeTree.cs
 @@ -159,7 +159,7 @@ namespace MagicStorage.Common.Systems.RecurrentRecipes {
@@ -305,7 +305,7 @@ index 647060c..f7442c2 100644
  			}
  		}
 diff --git a/Common/Systems/RecurrentRecipes/RecipeIngredientInfo.cs b/Common/Systems/RecurrentRecipes/RecipeIngredientInfo.cs
-index 2e929f3..09750b3 100644
+index 2e929f318aa12ce51d5449aa56e86d3f16ca40ee..09750b3b4abf7eba7138c0b5eda6a05f8ef7d821 100644
 --- a/Common/Systems/RecurrentRecipes/RecipeIngredientInfo.cs
 +++ b/Common/Systems/RecurrentRecipes/RecipeIngredientInfo.cs
 @@ -26,7 +26,7 @@ namespace MagicStorage.Common.Systems.RecurrentRecipes {
@@ -327,7 +327,7 @@ index 2e929f3..09750b3 100644
  								if (blockedRecipeIngredient > 0 && groupItem == blockedRecipeIngredient)
  									goto checkNextTree;
 diff --git a/Common/Systems/Shimmering/ShimmerMetrics.cs b/Common/Systems/Shimmering/ShimmerMetrics.cs
-index df0fc6a..12673f4 100644
+index df0fc6aa8e2b1ce0538caa01f749aae3e0f4d914..12673f4e1732ec5035a81578810582d91328191e 100644
 --- a/Common/Systems/Shimmering/ShimmerMetrics.cs
 +++ b/Common/Systems/Shimmering/ShimmerMetrics.cs
 @@ -208,10 +208,13 @@ namespace MagicStorage.Common.Systems.Shimmering {
@@ -346,7 +346,7 @@ index df0fc6a..12673f4 100644
  			DecraftAmountStackOverride = null;
  
 diff --git a/Common/Systems/StorageWorld.cs b/Common/Systems/StorageWorld.cs
-index ee7b081..5d5ef4e 100644
+index ee7b081fde99e00be0760a92a5b32faf5415bae5..5d5ef4e74d9b34d3ea31e35f463616173132f6df 100644
 --- a/Common/Systems/StorageWorld.cs
 +++ b/Common/Systems/StorageWorld.cs
 @@ -336,7 +336,7 @@ namespace MagicStorage.Common.Systems
@@ -359,7 +359,7 @@ index ee7b081..5d5ef4e 100644
  				return;
  
 diff --git a/Common/Utils/Utility.Crafting.cs b/Common/Utils/Utility.Crafting.cs
-index 4222e49..abae617 100644
+index 4222e49f69912e166841515fae0a2c74b0fb9185..abae61742dcab1daef5d8b37f02b6ce14b676bab 100644
 --- a/Common/Utils/Utility.Crafting.cs
 +++ b/Common/Utils/Utility.Crafting.cs
 @@ -45,13 +45,13 @@ namespace MagicStorage {
@@ -381,7 +381,7 @@ index 4222e49..abae617 100644
  				if (player.adjTile[TileID.Tombstones])
  					hasGraveyard = true;
 diff --git a/Common/Utils/Utility.PylonMethods.cs b/Common/Utils/Utility.PylonMethods.cs
-index 830125d..af69837 100644
+index 830125da5d83557a43204210d520b1848db3dff7..af69837c89d36423aae1b6ee2c4ef0e34c4da57e 100644
 --- a/Common/Utils/Utility.PylonMethods.cs
 +++ b/Common/Utils/Utility.PylonMethods.cs
 @@ -13,9 +13,7 @@ namespace MagicStorage {
@@ -411,7 +411,7 @@ index 830125d..af69837 100644
  				// Swallow any exceptions and assume that the pylon was invalid
 diff --git a/Common/Utils/Utility.RecipeGroups.cs b/Common/Utils/Utility.RecipeGroups.cs
 new file mode 100644
-index 0000000..3dd7442
+index 0000000000000000000000000000000000000000..3dd7442e0b3193ccf41f535896e3b651187d7385
 --- /dev/null
 +++ b/Common/Utils/Utility.RecipeGroups.cs
 @@ -0,0 +1,14 @@
@@ -430,7 +430,7 @@ index 0000000..3dd7442
 +	}
 +}
 diff --git a/Common/Utils/Utility.RecipeHistory.cs b/Common/Utils/Utility.RecipeHistory.cs
-index 8cda785..b52db93 100644
+index 8cda7857e9f5db07294e95157e826182482f6c20..b52db933b49a17bb713bb02dfd6f24990f1f1959 100644
 --- a/Common/Utils/Utility.RecipeHistory.cs
 +++ b/Common/Utils/Utility.RecipeHistory.cs
 @@ -16,7 +16,7 @@ namespace MagicStorage {
@@ -444,7 +444,7 @@ index 8cda785..b52db93 100644
  }
 diff --git a/Common/Utils/Utility.RequiredTile.cs b/Common/Utils/Utility.RequiredTile.cs
 new file mode 100644
-index 0000000..dc5bb4c
+index 0000000000000000000000000000000000000000..dc5bb4c03e3517d6df01653837fa2a436ae80fdb
 --- /dev/null
 +++ b/Common/Utils/Utility.RequiredTile.cs
 @@ -0,0 +1,15 @@
@@ -464,7 +464,7 @@ index 0000000..dc5bb4c
 +	}
 +}
 diff --git a/Common/Utils/Utility.StorageToPylon.cs b/Common/Utils/Utility.StorageToPylon.cs
-index 648daf5..4acbb87 100644
+index 648daf52e65dbca87e7a52295e6df6f4fd8a7245..4acbb87a71ea1db544b91b5c71aa90a456fe8541 100644
 --- a/Common/Utils/Utility.StorageToPylon.cs
 +++ b/Common/Utils/Utility.StorageToPylon.cs
 @@ -223,8 +223,6 @@ namespace MagicStorage {
@@ -477,7 +477,7 @@ index 648daf5..4acbb87 100644
  
  			return flag;
 diff --git a/Components/RemoteAccess.cs b/Components/RemoteAccess.cs
-index 5526c90..df00c30 100644
+index 5526c9067726bcbdd6b6e896fe660297d38bf2ed..df00c3008d14962ca5a80ae8aa6bd44fab1f98bb 100644
 --- a/Components/RemoteAccess.cs
 +++ b/Components/RemoteAccess.cs
 @@ -50,7 +50,7 @@ namespace MagicStorage.Components
@@ -490,7 +490,7 @@ index 5526c90..df00c30 100644
  
  				if (player.selectedItem == 58)
 diff --git a/Components/StorageAccess.cs b/Components/StorageAccess.cs
-index 4cccbff..8deb842 100644
+index 4cccbffd8c05fdc9070572f919aecd9daec02253..8deb842ba81b965742c10d10b04adc3ce4021eb0 100644
 --- a/Components/StorageAccess.cs
 +++ b/Components/StorageAccess.cs
 @@ -109,7 +109,7 @@ namespace MagicStorage.Components
@@ -518,7 +518,7 @@ index 4cccbff..8deb842 100644
  		}
  
 diff --git a/Components/StorageConnector.cs b/Components/StorageConnector.cs
-index 76e7e70..26c6bf1 100644
+index 76e7e70e5883ac4bf5fdf8a91c688a5965b9fe6c..26c6bf10974e8e85392077518771b638a146765d 100644
 --- a/Components/StorageConnector.cs
 +++ b/Components/StorageConnector.cs
 @@ -33,7 +33,7 @@ namespace MagicStorage.Components
@@ -531,7 +531,7 @@ index 76e7e70..26c6bf1 100644
  
  		public static int CanPlace(int i, int j, int type, int style, int direction, int alternative)
 diff --git a/Components/StorageUnit.cs b/Components/StorageUnit.cs
-index 4d252c5..b215c93 100644
+index 4d252c5271e1a12805e67ea4234873e53d0d3207..b215c935d6ac639e17befb16d98ada65aa542921 100644
 --- a/Components/StorageUnit.cs
 +++ b/Components/StorageUnit.cs
 @@ -151,7 +151,7 @@ namespace MagicStorage.Components
@@ -544,7 +544,7 @@ index 4d252c5..b215c93 100644
  				Main.mouseItem = item.Clone();
  
 diff --git a/Components/TECraftingAccess.cs b/Components/TECraftingAccess.cs
-index 2505252..cb4dd4c 100644
+index 2505252495701cc4119fd9c9934bb8a0a31bda4b..cb4dd4c77ccbcaac8196fcb278a7216d7a3a38f9 100644
 --- a/Components/TECraftingAccess.cs
 +++ b/Components/TECraftingAccess.cs
 @@ -167,7 +167,7 @@ namespace MagicStorage.Components
@@ -566,7 +566,7 @@ index 2505252..cb4dd4c 100644
  			else
  			{
 diff --git a/Components/TEStorageHeart.cs b/Components/TEStorageHeart.cs
-index e56c2cf..29e3095 100644
+index e56c2cf40183804c87deaee9ebedaea6583c0fd2..29e309546a302c3f4b32398bfa89a9c456c103b6 100644
 --- a/Components/TEStorageHeart.cs
 +++ b/Components/TEStorageHeart.cs
 @@ -668,7 +668,7 @@ namespace MagicStorage.Components
@@ -588,7 +588,7 @@ index e56c2cf..29e3095 100644
  				changed = true;
  
 diff --git a/Components/TEStorageUnit.cs b/Components/TEStorageUnit.cs
-index 10002ad..ded956b 100644
+index 10002ad7f24aaf7afdffa212f90567f87accc8a2..ded956beb70b6408457ff2b3c6266d56a4684367 100644
 --- a/Components/TEStorageUnit.cs
 +++ b/Components/TEStorageUnit.cs
 @@ -1,4 +1,4 @@
@@ -625,7 +625,7 @@ index 10002ad..ded956b 100644
  
  			base.NetReceive(reader);
 diff --git a/CraftingGUI.cs b/CraftingGUI.cs
-index 11067f0..7ed7ac5 100644
+index 11067f01bb98e422ad41429686d1f91f330d751a..7ed7ac5bbe27051b1457bc2003f5671d364369c6 100644
 --- a/CraftingGUI.cs
 +++ b/CraftingGUI.cs
 @@ -88,7 +88,7 @@ namespace MagicStorage
@@ -638,7 +638,7 @@ index 11067f0..7ed7ac5 100644
  			}
  
 diff --git a/CrossMod/StorageAggregator.cs b/CrossMod/StorageAggregator.cs
-index 95c5168..ac998e1 100644
+index 95c516887f100da59e6e11a86957c44a27ac0958..ac998e13f8f556c2d96590f70185f34fab4f5d71 100644
 --- a/CrossMod/StorageAggregator.cs
 +++ b/CrossMod/StorageAggregator.cs
 @@ -196,7 +196,7 @@ namespace MagicStorage.CrossMod {
@@ -651,7 +651,7 @@ index 95c5168..ac998e1 100644
  
  				if (PrefixLoader.GetPrefix(item.prefix) is ModPrefix prefix) {
 diff --git a/Edits/BiomeGlobeDetour.cs b/Edits/BiomeGlobeDetour.cs
-index 6eebf8e..0730b15 100644
+index 6eebf8e0777b109bf18397cfd75ff614cafc1dab..0730b15fddb1f12b82cf0c75fbbc278b957dc377 100644
 --- a/Edits/BiomeGlobeDetour.cs
 +++ b/Edits/BiomeGlobeDetour.cs
 @@ -11,19 +11,19 @@ public class BiomeGlobeDetour : Edit
@@ -689,7 +689,7 @@ index 6eebf8e..0730b15 100644
  		player.ZoneGraveyard = oldGraveyard;
  		player.ZoneSnow = oldSnow;
 diff --git a/Edits/CatchExtraCraftsDetour.cs b/Edits/CatchExtraCraftsDetour.cs
-index be3558a..d5f09fa 100644
+index be3558aee78804c6582f959d0711c46ebb97956a..d5f09fac51d79e773888f7811518fb90b6665311 100644
 --- a/Edits/CatchExtraCraftsDetour.cs
 +++ b/Edits/CatchExtraCraftsDetour.cs
 @@ -1,32 +1,55 @@
@@ -757,7 +757,7 @@ index be3558a..d5f09fa 100644
  	}
  }
 diff --git a/Edits/ItemCraftAchievementHijackILEdit.cs b/Edits/ItemCraftAchievementHijackILEdit.cs
-index 11857d8..b9bba2d 100644
+index 11857d8882793c1737892d7bd5c0da01f1cd9300..b9bba2dfc72f9b7bf45211a048b908bbc3e7a676 100644
 --- a/Edits/ItemCraftAchievementHijackILEdit.cs
 +++ b/Edits/ItemCraftAchievementHijackILEdit.cs
 @@ -18,11 +18,11 @@ namespace MagicStorage.Edits {
@@ -776,7 +776,7 @@ index 11857d8..b9bba2d 100644
  			}
  
 diff --git a/Edits/ItemSlotDetours.cs b/Edits/ItemSlotDetours.cs
-index 6d91381..b1d3a9f 100644
+index 6d913810798a64fae14d6a3eded8081c9ee6437f..b1d3a9f05b4a68b96ea8337a051b0868346702f2 100644
 --- a/Edits/ItemSlotDetours.cs
 +++ b/Edits/ItemSlotDetours.cs
 @@ -11,9 +11,9 @@ namespace MagicStorage.Edits {
@@ -837,7 +837,7 @@ index 6d91381..b1d3a9f 100644
  	}
 diff --git a/Edits/ItemToStorageCursorOverrideDetour.cs b/Edits/ItemToStorageCursorOverrideDetour.cs
 new file mode 100644
-index 0000000..79d4c3e
+index 0000000000000000000000000000000000000000..79d4c3e08d88a11289afc216529d9ef38fe21ece
 --- /dev/null
 +++ b/Edits/ItemToStorageCursorOverrideDetour.cs
 @@ -0,0 +1,42 @@
@@ -883,9 +883,81 @@ index 0000000..79d4c3e
 +		}
 +	}
 +}
+diff --git a/Edits/ItemToStorageCursorOverrideILEdit.cs b/Edits/ItemToStorageCursorOverrideILEdit.cs
+deleted file mode 100644
+index 9a7ecaa2a9d5aeea01e522d0a84b0719d5d28cde..0000000000000000000000000000000000000000
+--- a/Edits/ItemToStorageCursorOverrideILEdit.cs
++++ /dev/null
+@@ -1,66 +0,0 @@
+-﻿using Mono.Cecil.Cil;
+-using MonoMod.Cil;
+-using SerousCommonLib.API;
+-using System.Reflection;
+-using Terraria;
+-using Terraria.ID;
+-using Terraria.UI;
+-using IL_ItemSlot = Terraria.UI.IL_ItemSlot;
+-
+-namespace MagicStorage.Edits {
+-	internal class ItemToStorageCursorOverrideILEdit : Edit {
+-		public override void LoadEdits() {
+-			IL_ItemSlot.OverrideHover_ItemArray_int_int += ItemSlot_OverrideHover;
+-		}
+-
+-		public override void UnloadEdits() {
+-			IL_ItemSlot.OverrideHover_ItemArray_int_int -= ItemSlot_OverrideHover;
+-		}
+-
+-		private static void ItemSlot_OverrideHover(ILContext il) {
+-			ILHelper.CommonPatchingWrapper(il, MagicStorageMod.Instance, false, Patch_ItemSlot_OverrideHover);
+-		}
+-
+-		private static readonly FieldInfo ItemSlot_Options_DisableQuickTrash = typeof(ItemSlot.Options).GetField(nameof(ItemSlot.Options.DisableQuickTrash), BindingFlags.Public | BindingFlags.Static);
+-		private static readonly FieldInfo Main_cursorOverride = typeof(Main).GetField(nameof(Main.cursorOverride), BindingFlags.Public | BindingFlags.Static);
+-
+-		private static bool Patch_ItemSlot_OverrideHover(ILCursor c, ref string badReturnReason) {
+-			ILLabel afterSwitchBlock = null;
+-			if (!c.TryGotoNext(MoveType.Before, i => i.MatchLdsfld(ItemSlot_Options_DisableQuickTrash),
+-				i => i.MatchBrtrue(out afterSwitchBlock),
+-				i => i.MatchLdcI4(CursorOverrideID.TrashCan),
+-				i => i.MatchStsfld(Main_cursorOverride),
+-				i => i.MatchBr(out _))) {
+-				badReturnReason = "Could not find clause for setting trash cursor icon";
+-				return false;
+-			}
+-
+-			// Capture the incoming labels before the edit
+-			TargetContext ctx = new TargetContext(c);
+-
+-			// Next currently points to the start of the old block
+-			ILLabel oldBlock = c.DefineLabel();
+-			oldBlock.Target = c.Next;
+-
+-			// Inject the new code
+-			/*   } else if (ShowItemToChestIcon()) {
+-			 *       Main.cursorOverride = CursorOverrideID.InventoryToChest;
+-			 *   }
+-			 */
+-			c.EmitDelegate(ShowItemToChestIconForStorage);
+-			c.Emit(OpCodes.Brfalse, oldBlock);
+-			c.Emit(OpCodes.Ldc_I4, CursorOverrideID.InventoryToChest);
+-			c.Emit(OpCodes.Stsfld, Main_cursorOverride);
+-			c.Emit(OpCodes.Br, afterSwitchBlock);
+-
+-			// Update the labels
+-			ctx.UpdateInstructions();
+-
+-			return true;
+-		}
+-
+-		private static bool ShowItemToChestIconForStorage() {
+-			return StoragePlayer.LocalPlayer.ViewingStorage().X >= 0;
+-		}
+-	}
+-}
 diff --git a/Edits/QuickStackDetour.cs b/Edits/QuickStackDetour.cs
 new file mode 100644
-index 0000000..713b75a
+index 0000000000000000000000000000000000000000..713b75ad73df8d2e21bfe17941f19f500d8cc496
 --- /dev/null
 +++ b/Edits/QuickStackDetour.cs
 @@ -0,0 +1,111 @@
@@ -1000,8 +1072,187 @@ index 0000000..713b75a
 +		}
 +	}
 +}
+diff --git a/Edits/QuickStackILEdit.cs b/Edits/QuickStackILEdit.cs
+deleted file mode 100644
+index 95968adfa48b211551b1e3b33f505deff4f1ed3f..0000000000000000000000000000000000000000
+--- a/Edits/QuickStackILEdit.cs
++++ /dev/null
+@@ -1,173 +0,0 @@
+-﻿using MagicStorage.Common.Systems;
+-using MagicStorage.Components;
+-using Mono.Cecil.Cil;
+-using MonoMod.Cil;
+-using SerousCommonLib.API;
+-using System.Collections.Generic;
+-using System.Linq;
+-using System.Reflection;
+-using Terraria;
+-using Terraria.ID;
+-using ILPlayer = Terraria.IL_Player;
+-using ILChest = Terraria.IL_Chest;
+-using System;
+-using Terraria.ModLoader;
+-
+-namespace MagicStorage.Edits {
+-	internal class QuickStackILEdit : Edit {
+-		public override void LoadEdits() {
+-			ILPlayer.QuickStackAllChests += Player_QuickStackAllChests;
+-			ILChest.ServerPlaceItem += Chest_ServerPlaceItem;
+-		}
+-
+-		public override void UnloadEdits() {
+-			ILPlayer.QuickStackAllChests -= Player_QuickStackAllChests;
+-			ILChest.ServerPlaceItem -= Chest_ServerPlaceItem;
+-		}
+-
+-		private static void Player_QuickStackAllChests(ILContext il) {
+-			ILHelper.CommonPatchingWrapper(il, MagicStorageMod.Instance, throwOnFail: false, PatchMethod);
+-		}
+-
+-		private static readonly MethodInfo Player_useVoidBag = typeof(Player).GetMethod(nameof(Player.useVoidBag), BindingFlags.Public | BindingFlags.Instance);
+-
+-		private static bool PatchMethod(ILCursor c, ref string badReturnReason) {
+-			// First, find the locations where "Player.useVoidBag()" returning false causes an early return
+-			// These locations need to run the storage quick stacking logic
+-			// Also, two "ret" instructions later is where the proper return after checking the void bag is handled
+-			// The storage quick stacking logic should be run there as well
+-
+-			bool foundAny = false;
+-			int searchCount = 0;
+-			while (c.TryGotoNext(MoveType.After, i => i.MatchLdarg(0),
+-				i => i.MatchCall(Player_useVoidBag),
+-				i => i.MatchBrtrue(out _))) {
+-				// NOTE: searchCount = 0 should refer to the netcode portion of the logic... avoid it and hook into the Chest quick stacking netcode instead further down in the file
+-				foundAny = true;
+-
+-				// Emit the logic
+-				if (searchCount > 0) {
+-					c.Emit(OpCodes.Ldarg_0);
+-					c.EmitDelegate(TryStorageQuickStack);
+-				}
+-
+-				// Go to the second "ret" after the one for this if block, then emit the logic again
+-				int retFound = 0;
+-				while (c.TryGotoNext(MoveType.After, i => i.MatchRet()) && retFound < 1)
+-					retFound++;
+-
+-				if (retFound != 1) {
+-					badReturnReason = $"Mismatch for ret instructions detected.  Expected 1 match, found {retFound} instead";
+-					return false;
+-				}
+-
+-				// Move behind the second ret
+-				if (searchCount > 0) {
+-					c.Index--;
+-
+-					c.Emit(OpCodes.Ldarg_0);
+-					c.EmitDelegate(TryStorageQuickStack);
+-				}
+-
+-				searchCount++;
+-			}
+-
+-			if (!foundAny) {
+-				badReturnReason = "Could not find any calls to Player.useVoidBag()";
+-				return false;
+-			}
+-
+-			if (searchCount != 2) {
+-				badReturnReason = "Could not find all target locations for edits";
+-				return false;
+-			}
+-
+-			return true;
+-		}
+-
+-		private static void TryStorageQuickStack(Player player) {
+-			// Guaranteed to run only in singleplayer due to the multiplayer logic being skipped
+-			IEnumerable<TEStorageCenter> centers = player.GetNearbyCenters();
+-
+-			// No centers nearby?  Bail immediately since nothing would happen anyway
+-			if (!centers.Any())
+-				return;
+-
+-			using var _ = SecuritySystem.CreateAccessContext(player.whoAmI);
+-
+-			for (int i = 10; i < 50; i++) {
+-				Item item = player.inventory[i];
+-
+-				if (!item.IsAir && !item.favorited && !item.IsACoin) {
+-					TryItemTransfer(player, item, centers);
+-					player.inventory[i] = item;
+-				}
+-			}
+-
+-			if (player.useVoidBag()) {
+-				for (int i = 0; i < 40; i++) {
+-					Item item = player.bank4.item[i];
+-
+-					if (!item.IsAir && !item.favorited && !item.IsACoin) {
+-						TryItemTransfer(player, item, centers);
+-						player.bank4.item[i] = item;
+-					}
+-				}
+-			}
+-		}
+-
+-		private static readonly MethodInfo Chest_PutItemInNearbyChest = typeof(Chest).GetMethod(nameof(Chest.PutItemInNearbyChest), BindingFlags.Public | BindingFlags.Static);
+-
+-		private static void Chest_ServerPlaceItem(ILContext il) {
+-			ILHelper.CommonPatchingWrapper(il, MagicStorageMod.Instance, throwOnFail: false, Patch_Chest_ServerPlaceItem);
+-		}
+-
+-		private static bool Patch_Chest_ServerPlaceItem(ILCursor c, ref string badReturnReason) {
+-			bool foundAny = false;
+-			while (c.TryGotoNext(MoveType.After, i => i.MatchCall(Chest_PutItemInNearbyChest))) {
+-				foundAny = true;
+-				// Inject an item transfer call
+-				c.Emit(OpCodes.Ldarg_0);
+-				c.EmitDelegate(CheckStorageQuickStacking);
+-			}
+-
+-			if (!foundAny) {
+-				badReturnReason = "Could not find any references to Chest.PutItemInNearbyChest()";
+-				return false;
+-			}
+-
+-			return true;
+-		}
+-
+-		private static Item CheckStorageQuickStacking(Item item, byte plr) {
+-			Player player = Main.player[plr];
+-			using var _ = SecuritySystem.CreateAccessContext(plr);
+-			TryItemTransfer(player, item, player.GetNearbyCenters());
+-			return item;
+-		}
+-
+-		private static bool TryItemTransfer(Player player, Item item, IEnumerable<TEStorageCenter> centers) {
+-			// NOTE: in 1.4.4, sounds aren't played from quick stacking due to the new particle system being used instead
+-			bool playSound = false;
+-			int type = item.type;
+-			bool success = Netcode.TryQuickStackItemIntoNearbyStorageSystems(player.Center, centers, item, ref playSound);
+-
+-			if (success) {
+-				if (Main.netMode == NetmodeID.SinglePlayer) {
+-					// Refresh the UI since the item was quick stacked
+-					if (MagicUI.uiInterface.CurrentState is not null)
+-						MagicUI.SetNextCollectionsToRefresh(type);
+-				} else if (Main.netMode == NetmodeID.Server) {
+-					// Inform the client of the quick stack result so that their UI can be refreshed
+-					ModPacket packet = MagicStorageMod.Instance.GetPacket();
+-					packet.Write((byte)MessageType.ServerQuickStackToStorageResult);
+-					packet.Write(playSound);
+-					packet.Write(type);
+-					packet.Send(toClient: player.whoAmI);
+-				}
+-			}
+-
+-			return success;
+-		}
+-	}
+-}
 diff --git a/Edits/RecipeCheckingILEdit.cs b/Edits/RecipeCheckingILEdit.cs
-index 586f41a..5de794b 100644
+index 586f41ac6e25fced45dbc667c5a38a6480d7f7c1..5de794bfc1a89cb6254e46c91f2ff30bf42ded71 100644
 --- a/Edits/RecipeCheckingILEdit.cs
 +++ b/Edits/RecipeCheckingILEdit.cs
 @@ -88,7 +88,7 @@ namespace MagicStorage.Edits {
@@ -1015,7 +1266,7 @@ index 586f41a..5de794b 100644
  }
 \ No newline at end of file
 diff --git a/Items/BaseStorageCore.cs b/Items/BaseStorageCore.cs
-index f8f5833..a821658 100644
+index f8f5833628a92212748ef9d97980cf5bc17d0cce..a821658cba65fac394fdc6fa2f79ef07277ff2e7 100644
 --- a/Items/BaseStorageCore.cs
 +++ b/Items/BaseStorageCore.cs
 @@ -1,4 +1,4 @@
@@ -1043,7 +1294,7 @@ index f8f5833..a821658 100644
  
  		//	using (FlagSwitch.ToggleTrue(ref ValueReader.LogReads)) {
 diff --git a/Items/Components/StorageComponent.cs b/Items/Components/StorageComponent.cs
-index 34991f8..53289bf 100644
+index 34991f813f04304d6ec929d0c0954c551895c981..53289bf69f9a35b4b9067cf6bba01db40a2d1f6e 100644
 --- a/Items/Components/StorageComponent.cs
 +++ b/Items/Components/StorageComponent.cs
 @@ -31,8 +31,8 @@ namespace MagicStorage.Items
@@ -1058,7 +1309,7 @@ index 34991f8..53289bf 100644
  			recipe.Register();
  		}
 diff --git a/Items/Components/StorageConnector.cs b/Items/Components/StorageConnector.cs
-index 92d2aa6..8e95602 100644
+index 92d2aa6ccce1e00d7091fb71885be0d8649144e1..8e95602976757ea89b11186e8d2c71f8d1706f0c 100644
 --- a/Items/Components/StorageConnector.cs
 +++ b/Items/Components/StorageConnector.cs
 @@ -31,8 +31,8 @@ namespace MagicStorage.Items
@@ -1073,7 +1324,7 @@ index 92d2aa6..8e95602 100644
  			recipe.Register();
  		}
 diff --git a/Items/Crafting/BiomeGlobe.cs b/Items/Crafting/BiomeGlobe.cs
-index a322bcf..0dd92ca 100644
+index a322bcfc0902037f439792ebdc78443804fe8993..0dd92cacac2d83ad1118d40b98f093a4d4883029 100644
 --- a/Items/Crafting/BiomeGlobe.cs
 +++ b/Items/Crafting/BiomeGlobe.cs
 @@ -50,10 +50,10 @@ namespace MagicStorage.Items
@@ -1103,7 +1354,7 @@ index a322bcf..0dd92ca 100644
  					}
  				}
 diff --git a/Items/Materials/RadiantJewel.cs b/Items/Materials/RadiantJewel.cs
-index e79554f..b66b93d 100644
+index e79554f673f8787487117470359545a92694873e..b66b93d99ad4cef346f1c89520c46f1fa9fa9d7e 100644
 --- a/Items/Materials/RadiantJewel.cs
 +++ b/Items/Materials/RadiantJewel.cs
 @@ -29,9 +29,9 @@ namespace MagicStorage.Items
@@ -1119,7 +1370,7 @@ index e79554f..b66b93d 100644
  	}
  }
 diff --git a/Items/Tools/PortableAccess.cs b/Items/Tools/PortableAccess.cs
-index 60a25a0..d79b808 100644
+index 60a25a0b499a605f3fb2af466d90cbbbe5fd6cbf..d79b808d0868bf09840174796e4ea221f72a97da 100644
 --- a/Items/Tools/PortableAccess.cs
 +++ b/Items/Tools/PortableAccess.cs
 @@ -168,7 +168,7 @@ namespace MagicStorage.Items
@@ -1156,7 +1407,7 @@ index 60a25a0..d79b808 100644
  		}
  
 diff --git a/Items/Tools/PortableAccessPreHM.cs b/Items/Tools/PortableAccessPreHM.cs
-index 2295a03..96c6514 100644
+index 2295a03773f82da0759b69616231ad7036f60d26..96c6514730525d9c01da67fc06606809b9108d92 100644
 --- a/Items/Tools/PortableAccessPreHM.cs
 +++ b/Items/Tools/PortableAccessPreHM.cs
 @@ -23,8 +23,8 @@ namespace MagicStorage.Items {
@@ -1171,7 +1422,7 @@ index 2295a03..96c6514 100644
  				.AddRecipeGroup("MagicStorage:AnyDiamond", 3)
  				.AddIngredient(ItemID.Ruby, 3)
 diff --git a/Items/Tools/PortableCraftingAccessPreHM.cs b/Items/Tools/PortableCraftingAccessPreHM.cs
-index 3f83c44..1659b06 100644
+index 3f83c44815dc7fce9fba834868f9e3f864863e95..1659b06ca4ac0e57fad6455338a17b926af963b4 100644
 --- a/Items/Tools/PortableCraftingAccessPreHM.cs
 +++ b/Items/Tools/PortableCraftingAccessPreHM.cs
 @@ -23,8 +23,8 @@ namespace MagicStorage.Items {
@@ -1186,7 +1437,7 @@ index 3f83c44..1659b06 100644
  				.AddRecipeGroup("MagicStorage:AnyDiamond", 3)
  				.AddIngredient(ItemID.Sapphire, 3)
 diff --git a/Items/Tools/StorageExtractor.cs b/Items/Tools/StorageExtractor.cs
-index db95cb7..6e7bedb 100644
+index db95cb794972acc5f9adab1166d4c0059b463ac7..6e7bedb971053f2040c96fab1d926444883fb995 100644
 --- a/Items/Tools/StorageExtractor.cs
 +++ b/Items/Tools/StorageExtractor.cs
 @@ -51,7 +51,7 @@ namespace MagicStorage.Items {
@@ -1199,7 +1450,7 @@ index db95cb7..6e7bedb 100644
  				.Register();
  		}
 diff --git a/Items/Tools/StorageSecurity.cs b/Items/Tools/StorageSecurity.cs
-index 0acf16f..d85d145 100644
+index 0acf16faeb1ebb1606770faa14916f0a8b9b7d06..d85d145ecaae5280793cc13a0ab73d9462d744fd 100644
 --- a/Items/Tools/StorageSecurity.cs
 +++ b/Items/Tools/StorageSecurity.cs
 @@ -52,7 +52,7 @@ namespace MagicStorage.Items {
@@ -1212,7 +1463,7 @@ index 0acf16f..d85d145 100644
  				.AddIngredient(ItemID.Amber, 6)
  				.AddTile(TileID.Anvils)
 diff --git a/MagicStorageMod.cs b/MagicStorageMod.cs
-index d4b3d23..220f476 100644
+index d4b3d23665875eda97f8ac4fde5f7f92b36d91c3..220f4763a92ef0c5ea11df8bd2ee8db5a705b9c2 100644
 --- a/MagicStorageMod.cs
 +++ b/MagicStorageMod.cs
 @@ -9,6 +9,7 @@ using MagicStorage.NPCs;
@@ -1224,7 +1475,7 @@ index d4b3d23..220f476 100644
  using System.IO;
  using Terraria;
 diff --git a/NPCs/Golem.cs b/NPCs/Golem.cs
-index 54a0684..684d170 100644
+index 54a06845b0992eeeddc57329f8621c0ef418dd30..684d1700ac9d9efd8d36c4fe5ad78241269cb965 100644
 --- a/NPCs/Golem.cs
 +++ b/NPCs/Golem.cs
 @@ -177,18 +177,42 @@ namespace MagicStorage.NPCs {
@@ -1287,10 +1538,44 @@ index 54a0684..684d170 100644
  
  			ref int savedTip = ref player.automatonHelpTip;
 diff --git a/NetHelper.cs b/NetHelper.cs
-index 9ef0901..7a83aa0 100644
+index 9ef09019fe774d69496d44b6c1ca6f1029376bbe..621666c6826e7d748a0e26537a9e06d9f9c27566 100644
 --- a/NetHelper.cs
 +++ b/NetHelper.cs
-@@ -595,7 +595,7 @@ cleanupContext:
+@@ -478,15 +478,17 @@ cleanupContext:
+ 			{
+ 				int type = reader.ReadInt32();
+ 
+-				heart.WithdrawManyAndDestroy(type, out _, net: true);
++				heart?.WithdrawManyAndDestroy(type, out _, net: true);
+ 			}
+ 			else if (op == TEStorageHeart.Operation.DeleteUnloadedGlobalItemData)
+ 			{
+-				heart.DestroyUnloadedGlobalItemData(out _, net: true);
++				heart?.DestroyUnloadedGlobalItemData(out _, net: true);
+ 			}
+ 			else if (op == TEStorageHeart.Operation.WithdrawThenTryModuleInventory || op == TEStorageHeart.Operation.WithdrawToInventoryThenTryModuleInventory)
+ 			{
+ 				Item item  = ItemIO.Receive(reader, true, true);
++				// The server also sends the requested stack size.  It has to be read, or tModLoader reports a read underflow
++				_ = reader.ReadInt32();
+ 
+ 				if (item.IsAir)
+ 					item = CraftingGUI.TryToWithdrawFromModuleItems(item, wasAlreadyCloned: true);
+@@ -494,8 +496,11 @@ cleanupContext:
+ 				StoragePlayer.GetItem(new EntitySource_TileEntity(heart), item, op != TEStorageHeart.Operation.WithdrawToInventoryThenTryModuleInventory);
+ 			}
+ 
+-			heart.netcodeUpdate = true;
+-			heart.netDesync = 0;
++			// The storage UI may have been closed before the server's response arrived
++			if (heart is not null) {
++				heart.netcodeUpdate = true;
++				heart.netDesync = 0;
++			}
+ 
+ 			Report(true, MessageType.ServerStorageResult + " packet received by client " + Main.myPlayer);
+ 			Report(false, "Operation: " + op);
+@@ -595,7 +600,7 @@ cleanupContext:
  				//Still need to read the data
  				_ = reader.ReadPoint16();
  				// TODO does TileEntity need to be read?
@@ -1299,7 +1584,7 @@ index 9ef0901..7a83aa0 100644
  
  				Report(true, MessageType.ClientSendDeactivate + " packet received by client " + Main.myPlayer);
  			}
-@@ -621,7 +621,7 @@ cleanupContext:
+@@ -621,7 +626,7 @@ cleanupContext:
  			if (Main.netMode == NetmodeID.Server)
  			{
  				Point16 position = new(reader.ReadInt16(), reader.ReadInt16());
@@ -1308,7 +1593,7 @@ index 9ef0901..7a83aa0 100644
  				ent.Position = position;
  				TileEntity.ByID[ent.ID] = ent;
  				TileEntity.ByPosition[position] = ent;
-@@ -640,7 +640,7 @@ cleanupContext:
+@@ -640,7 +645,7 @@ cleanupContext:
  				//Still need to read the data
  				_ = reader.ReadPoint16();
  				// TODO does TileEntity need to be read?
@@ -1317,7 +1602,7 @@ index 9ef0901..7a83aa0 100644
  
  				Report(true, MessageType.ClientSendTEUpdate + " packet received by client " + Main.myPlayer);
  			}
-@@ -875,7 +875,7 @@ cleanupContext:
+@@ -875,7 +880,7 @@ cleanupContext:
  				Item item  = ItemIO.Receive(reader, true, true);
  				var  heart = StoragePlayer.LocalPlayer.GetStorageHeart();
  
@@ -1326,7 +1611,7 @@ index 9ef0901..7a83aa0 100644
  			}
  
  			Report(true, MessageType.CraftResult + " packet received by client " + Main.myPlayer);
-@@ -909,7 +909,7 @@ cleanupContext:
+@@ -909,7 +914,7 @@ cleanupContext:
  
  		public static void ClientReciveStorageSync(BinaryReader reader)
  		{
@@ -1336,7 +1621,7 @@ index 9ef0901..7a83aa0 100644
  
  		public static void ClientRequestForceCraftingGUIRefresh() {
 diff --git a/Sorting/DefaultSorting.cs b/Sorting/DefaultSorting.cs
-index 03cb3fe..19f32b7 100644
+index 03cb3fef9b22e5707aef22b157772c20348e11ba..19f32b76e3440d0498ac3b7e4b67aee9642fa7dc 100644
 --- a/Sorting/DefaultSorting.cs
 +++ b/Sorting/DefaultSorting.cs
 @@ -168,7 +168,7 @@ namespace MagicStorage.Sorting
@@ -1358,7 +1643,7 @@ index 03cb3fe..19f32b7 100644
  		private static int ComparePainting(Item item1, Item item2)
  		{
 diff --git a/Sorting/ItemSorter.cs b/Sorting/ItemSorter.cs
-index 7c67e90..f665ae2 100644
+index 7c67e908c9ee6e8af89195b8569c59d7b13877a5..f665ae2c62c6ab760ab24cdb2f6386ce646ae4fb 100644
 --- a/Sorting/ItemSorter.cs
 +++ b/Sorting/ItemSorter.cs
 @@ -1,3 +1,4 @@
@@ -1402,7 +1687,7 @@ index 7c67e90..f665ae2 100644
  			return lines.Select(line => line.Text);
  		}
 diff --git a/Stations/CombinedStations1Tile.cs b/Stations/CombinedStations1Tile.cs
-index 78e8dcc..27f3aed 100644
+index 78e8dcc0407a647f5ac651ffdc089dd8836f7306..27f3aed9492b7fe67b1df7d79462bf2d98546a1b 100644
 --- a/Stations/CombinedStations1Tile.cs
 +++ b/Stations/CombinedStations1Tile.cs
 @@ -26,7 +26,7 @@ namespace MagicStorage.Stations
@@ -1415,7 +1700,7 @@ index 78e8dcc..27f3aed 100644
  
  		public override void GetTileDimensions(out int width, out int height)
 diff --git a/Stations/CombinedStations2Tile.cs b/Stations/CombinedStations2Tile.cs
-index ecb4b28..de2193c 100644
+index ecb4b28cd2606733fccb8e82b53b3b95d90b0f66..de2193c6a6d0b62693e2fbe5c00862f68902b598 100644
 --- a/Stations/CombinedStations2Tile.cs
 +++ b/Stations/CombinedStations2Tile.cs
 @@ -38,7 +38,7 @@ namespace MagicStorage.Stations
@@ -1428,7 +1713,7 @@ index ecb4b28..de2193c 100644
  
  		public override void GetTileDimensions(out int width, out int height)
 diff --git a/Stations/CombinedStations3Tile.cs b/Stations/CombinedStations3Tile.cs
-index 1fb30c1..135de5d 100644
+index 1fb30c1b311a4bf2953ee32626dd8894c523dcd5..135de5dbc3072b322e7f1adfd781e7b53c79ffa5 100644
 --- a/Stations/CombinedStations3Tile.cs
 +++ b/Stations/CombinedStations3Tile.cs
 @@ -47,7 +47,7 @@ namespace MagicStorage.Stations
@@ -1441,7 +1726,7 @@ index 1fb30c1..135de5d 100644
  
  		public override void GetTileDimensions(out int width, out int height)
 diff --git a/Stations/CombinedStations4Tile.cs b/Stations/CombinedStations4Tile.cs
-index cd77fa5..2eb1411 100644
+index cd77fa51f775f4cd447043b7864fbe2b181dc33d..2eb1411c753e7d5f5745f80b3777fa4f8de51898 100644
 --- a/Stations/CombinedStations4Tile.cs
 +++ b/Stations/CombinedStations4Tile.cs
 @@ -94,9 +94,9 @@ namespace MagicStorage.Stations
@@ -1458,7 +1743,7 @@ index cd77fa5..2eb1411 100644
  
  		public override void GetTileDimensions(out int width, out int height)
 diff --git a/Stations/CombinedStationsTile.cs b/Stations/CombinedStationsTile.cs
-index b711866..be82b01 100644
+index b71186621d36b3c77869caae0486ef09863bffce..be82b0186dcf9ab4740930989d08ef2f7d9da9a7 100644
 --- a/Stations/CombinedStationsTile.cs
 +++ b/Stations/CombinedStationsTile.cs
 @@ -37,7 +37,8 @@ namespace MagicStorage.Stations
@@ -1472,7 +1757,7 @@ index b711866..be82b01 100644
  			AddMapEntry(MapColor, CreateMapEntryName());
  		}
 diff --git a/Stations/EvilAltarTile.cs b/Stations/EvilAltarTile.cs
-index 596584e..128162b 100644
+index 596584eb83a239525399d83d417313cf0d6ec6a7..128162bca50542fc2324cae0d6e5f499f33012f3 100644
 --- a/Stations/EvilAltarTile.cs
 +++ b/Stations/EvilAltarTile.cs
 @@ -24,7 +24,7 @@ namespace MagicStorage.Stations
@@ -1485,7 +1770,7 @@ index 596584e..128162b 100644
  			AddMapEntry(Color.MediumPurple, CreateMapEntryName());
  		}
 diff --git a/StoragePlayer.cs b/StoragePlayer.cs
-index ef6f0fd..c3522d0 100644
+index ef6f0fd0175dbf6c1f57264ada81888d7cc0fcf3..c3522d01f43fcbded3ac5c44bf4e260d4b6eb703 100644
 --- a/StoragePlayer.cs
 +++ b/StoragePlayer.cs
 @@ -133,7 +133,7 @@ namespace MagicStorage
@@ -1532,7 +1817,7 @@ index ef6f0fd..c3522d0 100644
  
  		public override bool ShiftClickSlot(Item[] inventory, int context, int slot)
 diff --git a/TagHandlers/RecipeGroupTagHandler.cs b/TagHandlers/RecipeGroupTagHandler.cs
-index 1f95f7a..19addc2 100644
+index 1f95f7abf93a6b964a9b22ad8ac6854d08c9dded..19addc264019e21f00e4ba3fb99bf91f259a1921 100644
 --- a/TagHandlers/RecipeGroupTagHandler.cs
 +++ b/TagHandlers/RecipeGroupTagHandler.cs
 @@ -57,7 +57,6 @@ namespace MagicStorage.TagHandlers {
@@ -1555,7 +1840,7 @@ index 1f95f7a..19addc2 100644
  			if (item.type <= ItemID.None)
  				return new TextSnippet(text);
 diff --git a/UI/GUIs/CraftingGUI.Crafting.cs b/UI/GUIs/CraftingGUI.Crafting.cs
-index fad6210..2bc0416 100644
+index fad62109fb121de224366c3a805ada80792a8565..2bc041625c820db65d3e8bf2f8ea02c212fd026c 100644
 --- a/UI/GUIs/CraftingGUI.Crafting.cs
 +++ b/UI/GUIs/CraftingGUI.Crafting.cs
 @@ -41,7 +41,10 @@ namespace MagicStorage {
@@ -1589,7 +1874,7 @@ index fad6210..2bc0416 100644
  
  				MagicUI.SetRefresh();
 diff --git a/UI/GUIs/CraftingGUI.IsAvailable.cs b/UI/GUIs/CraftingGUI.IsAvailable.cs
-index e84194e..b542a39 100644
+index e84194e0557a80feead052c54407a29f17bf3ff9..b542a3942e740162ac8fd398cc08f4b541e241a2 100644
 --- a/UI/GUIs/CraftingGUI.IsAvailable.cs
 +++ b/UI/GUIs/CraftingGUI.IsAvailable.cs
 @@ -66,7 +66,7 @@ namespace MagicStorage {
@@ -1602,7 +1887,7 @@ index e84194e..b542a39 100644
  
  			ThreadState threadState = currentlyThreading && MagicUI.activeThread.state is ThreadState state ? state : null;
 diff --git a/UI/GUIs/CraftingGUI.ItemSlotMethods.cs b/UI/GUIs/CraftingGUI.ItemSlotMethods.cs
-index 62739c2..7b96de8 100644
+index 62739c221fa9bb128580927ec58e2dff520782cf..7b96de826e71fba99e6892e4ac0243892fc550f9 100644
 --- a/UI/GUIs/CraftingGUI.ItemSlotMethods.cs
 +++ b/UI/GUIs/CraftingGUI.ItemSlotMethods.cs
 @@ -29,15 +29,15 @@ namespace MagicStorage {
@@ -1636,7 +1921,7 @@ index 62739c2..7b96de8 100644
  					theText = RecipeGroup.recipeGroups[num].GetText();
  					return true;
 diff --git a/UI/GUIs/CraftingGUI.RefreshingRecipes.cs b/UI/GUIs/CraftingGUI.RefreshingRecipes.cs
-index dea087f..2690a35 100644
+index dea087f87f778496b9a06f0ce98b128981779b33..2690a3534373b9a8e8d6cc5fa04c491c5e84abb1 100644
 --- a/UI/GUIs/CraftingGUI.RefreshingRecipes.cs
 +++ b/UI/GUIs/CraftingGUI.RefreshingRecipes.cs
 @@ -226,17 +226,17 @@ namespace MagicStorage {
@@ -1663,7 +1948,7 @@ index dea087f..2690a35 100644
  					if (player.alchemyTable || player.adjTile[TileID.AlchemyTable])
  						alchemyTable = true;
 diff --git a/UI/GUIs/DecraftingGUI.Shimmering.cs b/UI/GUIs/DecraftingGUI.Shimmering.cs
-index b15aff2..f495d8c 100644
+index b15aff21ee29f0f4b8f682f3bcd78c084fdb03bd..f495d8c180737df8c0d3623f3d30bf530647e2af 100644
 --- a/UI/GUIs/DecraftingGUI.Shimmering.cs
 +++ b/UI/GUIs/DecraftingGUI.Shimmering.cs
 @@ -106,7 +106,7 @@ namespace MagicStorage {
@@ -1676,7 +1961,7 @@ index b15aff2..f495d8c 100644
  				MagicUI.SetRefresh();
  			} else if (Main.netMode == NetmodeID.MultiplayerClient) {
 diff --git a/UI/Selling/SellModeMetadata.cs b/UI/Selling/SellModeMetadata.cs
-index ea3a975..e6692bb 100644
+index ea3a9757ee17c7fe4e93cccf7f2a62ac6cff72cb..e6692bbefc132b0cbac4d5fe293a90a3256c33e7 100644
 --- a/UI/Selling/SellModeMetadata.cs
 +++ b/UI/Selling/SellModeMetadata.cs
 @@ -1,4 +1,4 @@
@@ -1704,7 +1989,7 @@ index ea3a975..e6692bb 100644
  			using MemoryStream ms = new MemoryStream(uncompressedData);
  			using BinaryReader decompressedReader = new BinaryReader(ms);
 diff --git a/UI/States/CraftingUIState.Hooks.cs b/UI/States/CraftingUIState.Hooks.cs
-index e3aa334..fca8ee9 100644
+index e3aa334062287f44135d5cb2b0ec9a44a67e34ce..fca8ee9d6e613784c0f8e241228b1dde2724a111 100644
 --- a/UI/States/CraftingUIState.Hooks.cs
 +++ b/UI/States/CraftingUIState.Hooks.cs
 @@ -161,7 +161,7 @@ namespace MagicStorage.UI.States {
@@ -1717,7 +2002,7 @@ index e3aa334..fca8ee9 100644
  
  					CraftingGUI.lastKnownRecursionErrorForObjects = MagicStorageConfig.IsRecursionEnabled
 diff --git a/UI/States/CraftingUIState.Utils.cs b/UI/States/CraftingUIState.Utils.cs
-index 2738086..ef42dad 100644
+index 27380868028d542b3d14a22a6df447a00fee26da..ef42dada372397ce88188f45338d4cb1dc8aef5a 100644
 --- a/UI/States/CraftingUIState.Utils.cs
 +++ b/UI/States/CraftingUIState.Utils.cs
 @@ -158,7 +158,7 @@ namespace MagicStorage.UI.States {
@@ -1730,7 +2015,7 @@ index 2738086..ef42dad 100644
  					changed = true;
  					type = item.type;
 diff --git a/UI/States/StorageUIState.cs b/UI/States/StorageUIState.cs
-index a05ccfe..1915b34 100644
+index a05ccfec524166d3a6c412225cb6ae069b4c9910..1915b345f88e7b60d57d65f95f736debda625d65 100644
 --- a/UI/States/StorageUIState.cs
 +++ b/UI/States/StorageUIState.cs
 @@ -540,7 +540,7 @@ namespace MagicStorage.UI.States {
