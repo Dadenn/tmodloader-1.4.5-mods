@@ -22,4 +22,10 @@ Unofficial rebuilds of 8 mods so they run on the tModLoader 1.4.5-dev beta. All 
 
 ImproveGame also needs SilkyUIFramework, which is not included because its author states no licence.
 Beyond the 1.4.5 update, Fargowiltas has 23 extra trades for new 1.4.5 boss bag, trophy, crate and banner drops.
-Tested in single player only.
+
+**28 December 2026, multiplayer fixes**
+
+- Fargowiltas 3.4.0.1: Instahouse, long bridges and tracks, obsidian bridges, Galactic Reformer, spawn-boosting items and Map Viewer work on servers; Supreme Renewals no longer freeze the game. Betsy Egg crystals and disarming bombs were also changed, but not tested. Universal Collapse still does not fully work on servers.
+- ImproveGame 1.8.3.1: a globe that finds nothing should give itself back on servers (not tested).
+
+Everyone who plays together needs the same versions. Usable items were tested on a private server and the main Fargowiltas fixes also in single player.

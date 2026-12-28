@@ -316,6 +316,19 @@ index 40cb37c..3a841f4 100644
          }
          public override void Load()
          {
+diff --git a/Content/Projectiles/GlobeProjBase.cs b/Content/Projectiles/GlobeProjBase.cs
+index 3931fb4..0f33f55 100644
+--- a/Content/Projectiles/GlobeProjBase.cs
++++ b/Content/Projectiles/GlobeProjBase.cs
+@@ -105,7 +105,7 @@ public abstract class GlobeProjBase(Color mainColor) : ModProjectile
+ 
+             // 物品只能在服务器/单人掉落
+             if (Main.netMode is not NetmodeID.MultiplayerClient && !RevealOperation(false))
+-                Main.player[Projectile.owner].QuickSpawnItem(Projectile.GetItemSource_DropAsItem(), GetModItemDummy().Type);
++                Item.NewItem(Projectile.GetItemSource_DropAsItem(), Main.player[Projectile.owner].Center, GetModItemDummy().Type); // 1.4.5: QuickSpawnItem no longer works on a server
+ 
+             if (Projectile.ai[2] < 0)
+             {
 diff --git a/Helpers/MyUtils.cs b/Helpers/MyUtils.cs
 index cdfb19b..c82343e 100644
 --- a/Helpers/MyUtils.cs
@@ -4209,12 +4222,14 @@ index d04622a..505c71a 100644
              if (string.IsNullOrEmpty(FilePath) || !File.Exists(FilePath) || PreviewRenderer.UIPreviewTarget is null)
                  return;
 diff --git a/build.txt b/build.txt
-index d48cb35..0324714 100644
+index d48cb35..e88941a 100644
 --- a/build.txt
 +++ b/build.txt
-@@ -2,7 +2,7 @@ displayName = Quality of Terraria 更好的体验
+@@ -1,8 +1,8 @@
+ displayName = Quality of Terraria 更好的体验
  author = 局长, Cyril, 夜谷紫幽, delete, Kaelis, Lacewing, Lastprismer, 合作一号, Reits, 中学生, 错数螺线, Zavarski, Pengolin, DD-Mantodea
- version = 1.8.3
+-version = 1.8.3
++version = 1.8.3.1
  homepage = https://github.com/487666123/ImproveGame
 -buildIgnore = *.gif, *.aseprite
 -includeSource = true

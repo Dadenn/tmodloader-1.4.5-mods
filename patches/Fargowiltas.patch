@@ -167,6 +167,86 @@ index 7c16342..abf1af5 100644
          Item.maxStack = 9999;
          Item.consumable = true;
          Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/AutoHouseTile.cs b/Content/Items/Explosives/AutoHouseTile.cs
+index 01a1fd0..120f9e6 100644
+--- a/Content/Items/Explosives/AutoHouseTile.cs
++++ b/Content/Items/Explosives/AutoHouseTile.cs
+@@ -1,13 +1,38 @@
+ ﻿using Fargowiltas.Content.Projectiles.Explosives;
+ using Microsoft.Xna.Framework;
+ using Microsoft.Xna.Framework.Graphics;
++using System.Collections.Generic;
+ using Terraria;
++using Terraria.Audio;
+ using Terraria.DataStructures;
+ using Terraria.ID;
+ using Terraria.ModLoader;
+ 
+ namespace Fargowiltas.Content.Items.Explosives;
+ 
++public class AutoHouseSystem : ModSystem
++{
++    private static readonly List<(Vector2 position, int player)> pending = [];
++
++    public static void Queue(Vector2 position, int player) => pending.Add((position, player));
++
++    public override void PostUpdateEverything()
++    {
++        if (pending.Count == 0)
++            return;
++
++        var houses = pending.ToArray();
++        pending.Clear();
++        foreach (var (position, player) in houses)
++        {
++            if (Main.player.IndexInRange(player) && Main.player[player].active)
++                AutoHouseProj.Build(position, Main.player[player]);
++        }
++    }
++
++    public override void ClearWorld() => pending.Clear();
++}
++
+ public class AutoHouseTile : ModTile
+ {
+     public override void SetStaticDefaults()
+@@ -20,18 +45,32 @@ public override void SetStaticDefaults()
+ 
+     public override void KillTile(int i, int j, ref bool fail, ref bool effectOnly, ref bool noItem)
+     {
+-        if (Main.netMode != NetmodeID.MultiplayerClient)
++        noItem = true;
++        if (fail || effectOnly)
++            return;
++
++        if (Main.netMode == NetmodeID.MultiplayerClient)
++        {
++            SoundEngine.PlaySound(SoundID.Research, new Vector2(i * 16 + 8, j * 16 + 8));
++        }
++        else
+         {
+             int p = Player.FindClosest(new Vector2(i * 16 + 8, j * 16 + 8), 0, 0);
+-            if (p != -1)
++            // 1.4.5: a server can no longer spawn projectiles owned by a player, so it builds the house itself.
++            // Deferred, because the game still clears this tile after this hook.
++            if (Main.netMode == NetmodeID.Server)
++                AutoHouseSystem.Queue(new Vector2(i * 16 + 8, (j + 2) * 16), p);
++            else if (p != -1)
+                 Projectile.NewProjectile(new EntitySource_TileBreak(i, j), i * 16 + 8, (j + 2) * 16, 0f, 0f, ModContent.ProjectileType<AutoHouseProj>(), 0, 0, p);
+         }
+-
+-        noItem = true;
+     }
+ 
+     public override void NearbyEffects(int i, int j, bool closer)
+     {
++        // Only the closest player triggers it: a second trigger would break the door of the finished house
++        if (Main.netMode == NetmodeID.MultiplayerClient && Player.FindClosest(new Vector2(i * 16 + 8, j * 16 + 8), 0, 0) != Main.myPlayer)
++            return;
++
+         WorldGen.KillTile(i, j);
+         if (Main.netMode != NetmodeID.SinglePlayer)
+             NetMessage.SendData(MessageID.TileManipulation, -1, -1, null, 0, i, j);
 diff --git a/Content/Items/Explosives/BoomShuriken.cs b/Content/Items/Explosives/BoomShuriken.cs
 index 828b9a2..5993a0a 100644
 --- a/Content/Items/Explosives/BoomShuriken.cs
@@ -194,7 +274,7 @@ index 6867934..8660633 100644
          Item.useStyle = ItemUseStyleID.Shoot;
          Item.rare = ItemRarityID.Green;
 diff --git a/Content/Items/Explosives/CityBuster.cs b/Content/Items/Explosives/CityBuster.cs
-index 6d0f74b..0b7f791 100644
+index 6d0f74b..b09d6bb 100644
 --- a/Content/Items/Explosives/CityBuster.cs
 +++ b/Content/Items/Explosives/CityBuster.cs
 @@ -30,8 +30,6 @@ public override void SetStaticDefaults()
@@ -206,6 +286,39 @@ index 6d0f74b..0b7f791 100644
          Item.maxStack = Item.CommonMaxStack;
          Item.consumable = true;
          Item.useStyle = ItemUseStyleID.Swing;
+@@ -111,6 +109,13 @@ public override void OnSpawn(IEntitySource source)
+     }
+     public override void AI()
+     {
++        // disarmed by its owner: disappears for everyone without exploding
++        if (Projectile.ai[2] == 1f)
++        {
++            Projectile.active = false;
++            return;
++        }
++
+         float ratio = Projectile.timeLeft / 800f;
+         float tps = MathHelper.Lerp(0, 6, ratio);
+         if (++Projectile.frameCounter >= tps)
+@@ -159,7 +164,7 @@ public override void AI()
+ 
+         Player player = Main.player[Projectile.owner];
+         Vector2 spot = player.Center;
+-        if (player.IsProjectileInteractableAndInInteractionRange(Projectile, spot))
++        if (Projectile.owner == Main.myPlayer && player.IsProjectileInteractableAndInInteractionRange(Projectile, spot))
+         {
+             Main.HasInteractableObjectThatIsNotATile = true;
+             bool mouseOver = Projectile.Hitbox.Contains(Main.MouseWorld.ToPoint());
+@@ -175,6 +180,9 @@ public override void AI()
+                     player.tileInteractAttempted = true;
+                     player.tileInteractionHappened = true;
+                     player.releaseUseTile = true;
++                    Projectile.ai[2] = 1f;
++                    if (Main.netMode == NetmodeID.MultiplayerClient)
++                        NetMessage.SendData(MessageID.SyncProjectile, -1, -1, null, Projectile.whoAmI);
+                     Projectile.active = false;
+                     if (!Main.dedServ)
+                     {
 diff --git a/Content/Items/Explosives/DoubleObsidianInstabridge.cs b/Content/Items/Explosives/DoubleObsidianInstabridge.cs
 index 67dfd7e..12d27c8 100644
 --- a/Content/Items/Explosives/DoubleObsidianInstabridge.cs
@@ -220,7 +333,7 @@ index 67dfd7e..12d27c8 100644
          Item.consumable = true;
          Item.useStyle = ItemUseStyleID.Swing;
 diff --git a/Content/Items/Explosives/GalacticReformer.cs b/Content/Items/Explosives/GalacticReformer.cs
-index c53fe7b..18c0522 100644
+index c53fe7b..80c6f3a 100644
 --- a/Content/Items/Explosives/GalacticReformer.cs
 +++ b/Content/Items/Explosives/GalacticReformer.cs
 @@ -25,8 +25,6 @@ public override void SetStaticDefaults()
@@ -232,6 +345,49 @@ index c53fe7b..18c0522 100644
          Item.maxStack = Item.CommonMaxStack;
          Item.consumable = true;
          Item.useStyle = ItemUseStyleID.Swing;
+@@ -96,6 +94,13 @@ public override void OnSpawn(IEntitySource source)
+     }
+     public override void AI()
+     {
++        // disarmed by its owner: disappears for everyone without exploding
++        if (Projectile.ai[2] == 1f)
++        {
++            Projectile.active = false;
++            return;
++        }
++
+         float ratio = Projectile.timeLeft / 920f;
+         float tps = MathHelper.Lerp(0, 6, ratio);
+         if (++Projectile.frameCounter >= tps)
+@@ -115,7 +120,7 @@ public override void AI()
+ 
+         Player player = Main.player[Projectile.owner];
+         Vector2 spot = player.Center;
+-        if (player.IsProjectileInteractableAndInInteractionRange(Projectile, spot))
++        if (Projectile.owner == Main.myPlayer && player.IsProjectileInteractableAndInInteractionRange(Projectile, spot))
+         {
+             Main.HasInteractableObjectThatIsNotATile = true;
+             bool mouseOver = Projectile.Hitbox.Contains(Main.MouseWorld.ToPoint());
+@@ -131,6 +136,9 @@ public override void AI()
+                     player.tileInteractAttempted = true;
+                     player.tileInteractionHappened = true;
+                     player.releaseUseTile = true;
++                    Projectile.ai[2] = 1f;
++                    if (Main.netMode == NetmodeID.MultiplayerClient)
++                        NetMessage.SendData(MessageID.SyncProjectile, -1, -1, null, Projectile.whoAmI);
+                     Projectile.active = false;
+                     if (!Main.dedServ)
+                     {
+@@ -177,7 +185,8 @@ public override void OnKill(int timeLeft)
+                     if (WorldGen.InWorld(xPosition, yPosition))
+                     {
+                         tile.ClearEverything();
+-                        Main.Map.Update(xPosition, yPosition, 255);
++                        if (!Main.dedServ) // the server has no map
++                            Main.Map.Update(xPosition, yPosition, 255);
+                     }
+                 }
+ 
 diff --git a/Content/Items/Explosives/GraveBuster.cs b/Content/Items/Explosives/GraveBuster.cs
 index e73a53a..7e0fc6a 100644
 --- a/Content/Items/Explosives/GraveBuster.cs
@@ -411,7 +567,7 @@ index e6ae467..cfe50bd 100644
          Item.consumable = false;
          Item.useStyle = ItemUseStyleID.Swing;
 diff --git a/Content/Items/Explosives/UniversalCollapse.cs b/Content/Items/Explosives/UniversalCollapse.cs
-index f949b96..b21fddc 100644
+index f949b96..42259ab 100644
 --- a/Content/Items/Explosives/UniversalCollapse.cs
 +++ b/Content/Items/Explosives/UniversalCollapse.cs
 @@ -26,8 +26,6 @@ public override void SetStaticDefaults()
@@ -423,6 +579,39 @@ index f949b96..b21fddc 100644
          Item.maxStack = Item.CommonMaxStack;
          Item.consumable = true;
          Item.useStyle = ItemUseStyleID.Swing;
+@@ -96,6 +94,13 @@ public override void OnSpawn(IEntitySource source)
+     }
+     public override void AI()
+     {
++        // disarmed by its owner: disappears for everyone without exploding
++        if (Projectile.ai[2] == 1f)
++        {
++            Projectile.active = false;
++            return;
++        }
++
+         float ratio = Projectile.timeLeft / 1100f;
+         float tps = MathHelper.Lerp(0, 6, ratio);
+         if (++Projectile.frameCounter >= tps)
+@@ -113,7 +118,7 @@ public override void AI()
+ 
+         Player player = Main.player[Projectile.owner];
+         Vector2 spot = player.Center;
+-        if (player.IsProjectileInteractableAndInInteractionRange(Projectile, spot))
++        if (Projectile.owner == Main.myPlayer && player.IsProjectileInteractableAndInInteractionRange(Projectile, spot))
+         {
+             Main.HasInteractableObjectThatIsNotATile = true;
+             bool mouseOver = Projectile.Hitbox.Contains(Main.MouseWorld.ToPoint());
+@@ -129,6 +134,9 @@ public override void AI()
+                     player.tileInteractAttempted = true;
+                     player.tileInteractionHappened = true;
+                     player.releaseUseTile = true;
++                    Projectile.ai[2] = 1f;
++                    if (Main.netMode == NetmodeID.MultiplayerClient)
++                        NetMessage.SendData(MessageID.SyncProjectile, -1, -1, null, Projectile.whoAmI);
+                     Projectile.active = false;
+                     if (!Main.dedServ)
+                     {
 diff --git a/Content/Items/FargoGlobalItem.cs b/Content/Items/FargoGlobalItem.cs
 index 0a1cf7f..947b5d7 100644
 --- a/Content/Items/FargoGlobalItem.cs
@@ -545,7 +734,7 @@ index 4e88080..94798f7 100644
          Item.rare = ItemRarityID.Blue;
          Item.useStyle = ItemUseStyleID.HoldUp;
 diff --git a/Content/Items/Misc/MapViewer.cs b/Content/Items/Misc/MapViewer.cs
-index e061efe..1475cd4 100644
+index e061efe..2ab47cd 100644
 --- a/Content/Items/Misc/MapViewer.cs
 +++ b/Content/Items/Misc/MapViewer.cs
 @@ -9,8 +9,6 @@ public class MapViewer : ModItem
@@ -557,6 +746,17 @@ index e061efe..1475cd4 100644
          Item.value = Item.sellPrice(0, 0, 2);
          Item.rare = ItemRarityID.LightRed;
          Item.useAnimation = 30;
+@@ -20,6 +18,10 @@ public override void SetDefaults()
+ 
+     public override bool? UseItem(Player player)
+     {
++        // The server has no map, and on a client only the one who used it sees the map
++        if (Main.dedServ || player.whoAmI != Main.myPlayer)
++            return true;
++
+         if (Main.netMode != NetmodeID.MultiplayerClient)
+         {
+             //todo: update logic in 1.4.5 (i think theres a method that fills the map)
 diff --git a/Content/Items/Misc/ModeToggles.cs b/Content/Items/Misc/ModeToggles.cs
 index 382767d..a575510 100644
 --- a/Content/Items/Misc/ModeToggles.cs
@@ -1259,6 +1459,40 @@ index 2c8cd73..c1056ae 100644
          Item.maxStack = 9999;
          Item.useTurn = true;
          Item.autoReuse = true;
+diff --git a/Content/Items/Tiles/FargoGlobalTile.cs b/Content/Items/Tiles/FargoGlobalTile.cs
+index f6c6363..4c29a8b 100644
+--- a/Content/Items/Tiles/FargoGlobalTile.cs
++++ b/Content/Items/Tiles/FargoGlobalTile.cs
+@@ -1,3 +1,4 @@
++using System;
+ using Fargowiltas.Common.Configs;
+ using Fargowiltas.Common.Systems.Collections;
+ using Microsoft.Xna.Framework;
+@@ -264,6 +265,24 @@ internal static Point16 FindChestTopLeft(int x, int y, bool destroy)
+         return Point16.NegativeOne;
+     }
+ 
++    /// <summary> The size of a tile square is sent as a byte, so large areas have to be sent in pieces. </summary>
++    internal static void SyncArea(int x, int y, int width, int height)
++    {
++        if (Main.netMode != NetmodeID.Server)
++            return;
++
++        const int size = 40;
++        int right = Math.Min(x + width, Main.maxTilesX);
++        int bottom = Math.Min(y + height, Main.maxTilesY);
++        x = Math.Max(x, 0);
++        y = Math.Max(y, 0);
++        for (int i = x; i < right; i += size)
++        {
++            for (int j = y; j < bottom; j += size)
++                NetMessage.SendTileSquare(-1, i, j, Math.Min(size, right - i), Math.Min(size, bottom - j));
++        }
++    }
++
+     internal static void ClearTileAndLiquid(int x, int y, bool sendData = true)
+     {
+         FindChestTopLeft(x, y, true);
 diff --git a/Content/Items/Tiles/GoldenDippingVat.cs b/Content/Items/Tiles/GoldenDippingVat.cs
 index 36300bf..4199808 100644
 --- a/Content/Items/Tiles/GoldenDippingVat.cs
@@ -1619,6 +1853,274 @@ index 9bae040..49a1236 100644
          Item.useTime = 15; //this is tool speed
          Item.useAnimation = 30; //this is swing speed
          Item.axe = 75 / 5;
+diff --git a/Content/NPCs/FargoGlobalNPC.cs b/Content/NPCs/FargoGlobalNPC.cs
+index 479590b..0c23452 100644
+--- a/Content/NPCs/FargoGlobalNPC.cs
++++ b/Content/NPCs/FargoGlobalNPC.cs
+@@ -576,7 +576,19 @@ public override void EditSpawnPool(IDictionary<int, float> pool, NPC.Spawner spa
+             {
+                 foreach (var spawnBooster in spawnPlayer.FargoMutant().ActiveSpawnBoosters)
+                 {
+-                    if (!spawnBooster.SpawnCondition.Invoke())
++                    // The conditions look at Main.LocalPlayer, which is nobody on a server: check them as the player with the buff
++                    int myPlayer = Main.myPlayer;
++                    bool canSpawn;
++                    try
++                    {
++                        Main.myPlayer = spawnPlayer.whoAmI;
++                        canSpawn = spawnBooster.SpawnCondition.Invoke();
++                    }
++                    finally
++                    {
++                        Main.myPlayer = myPlayer;
++                    }
++                    if (!canSpawn)
+                         continue;
+                     foreach (var npcID in spawnBooster.NPCTypes.Invoke())
+                     {
+diff --git a/Content/Projectiles/Explosives/AutoHouseProj.cs b/Content/Projectiles/Explosives/AutoHouseProj.cs
+index b3ef7bb..746f5f9 100644
+--- a/Content/Projectiles/Explosives/AutoHouseProj.cs
++++ b/Content/Projectiles/Explosives/AutoHouseProj.cs
+@@ -363,6 +363,11 @@ public override void OnKill(int timeLeft)
+         if (Main.netMode == NetmodeID.MultiplayerClient)
+             return;
+ 
++        Build(position, player);
++    }
++
++    public static void Build(Vector2 position, Player player)
++    {
+         int side = player.Center.X < position.X ? 1 : -1;
+         bool enclosed = IsEnclosed(position, side);
+ 
+@@ -422,5 +427,8 @@ public override void OnKill(int timeLeft)
+                 }
+             }
+         }
++
++        // Send the finished house once more as a whole, so every client ends up with the same tiles
++        FargoGlobalTile.SyncArea((int)(position.X / 16f) - 12, (int)(position.Y / 16f) - 6, 25, 8);
+     }
+ }
+diff --git a/Content/Projectiles/Explosives/DoubleObsInstaBridgeProj.cs b/Content/Projectiles/Explosives/DoubleObsInstaBridgeProj.cs
+index e19214c..26e67ff 100644
+--- a/Content/Projectiles/Explosives/DoubleObsInstaBridgeProj.cs
++++ b/Content/Projectiles/Explosives/DoubleObsInstaBridgeProj.cs
+@@ -55,7 +55,7 @@ public override void OnKill(int timeLeft)
+                 if (tile == null)
+                     continue;
+ 
+-                if (!FargoGlobalProjectile.InstaDestructionCheck(xPosition, y, player, pickaxe))
++                if (!FargoGlobalProjectile.InstaDestructionCheck(xPosition, yPosition, player, pickaxe))
+                     continue;
+ 
+                 if (y == -20 || y == 0)
+@@ -73,6 +73,6 @@ public override void OnKill(int timeLeft)
+         }
+ 
+         if (Main.netMode == NetmodeID.Server)
+-            NetMessage.SendTileSquare(-1, 0, (int)(position.Y / 16f) - 40, Main.maxTilesX, 41);
++            FargoGlobalTile.SyncArea(0, (int)(position.Y / 16f) - 40, Main.maxTilesX, 41);
+     }
+ }
+\ No newline at end of file
+diff --git a/Content/Projectiles/Explosives/HalfInstaProj.cs b/Content/Projectiles/Explosives/HalfInstaProj.cs
+index b3d3a3a..d10b6b3 100644
+--- a/Content/Projectiles/Explosives/HalfInstaProj.cs
++++ b/Content/Projectiles/Explosives/HalfInstaProj.cs
+@@ -84,6 +84,6 @@ public override void OnKill(int timeLeft)
+         }
+ 
+         int yStart = (int)(1 + position.Y / 16.0f);
+-        NetMessage.SendTileSquare(-1, (int)(position.X / 16f) - 2, yStart, 5, yEndpoint + 1 - yStart);
++        FargoGlobalTile.SyncArea((int)(position.X / 16f) - 2, yStart, 5, yEndpoint + 1 - yStart);
+     }
+ }
+\ No newline at end of file
+diff --git a/Content/Projectiles/Explosives/InstaProj.cs b/Content/Projectiles/Explosives/InstaProj.cs
+index f75bcbf..20cab7c 100644
+--- a/Content/Projectiles/Explosives/InstaProj.cs
++++ b/Content/Projectiles/Explosives/InstaProj.cs
+@@ -94,6 +94,6 @@ public override void OnKill(int timeLeft)
+             }
+         }
+ 
+-        NetMessage.SendTileSquare(-1, (int)(position.X / 16.0f) - 3, yStart, 7, yEnd - yStart + 1);
++        FargoGlobalTile.SyncArea((int)(position.X / 16.0f) - 3, yStart, 7, yEnd - yStart + 1);
+     }
+ }
+\ No newline at end of file
+diff --git a/Content/Projectiles/Explosives/InstabridgeProj.cs b/Content/Projectiles/Explosives/InstabridgeProj.cs
+index 698ea1a..a7045f6 100644
+--- a/Content/Projectiles/Explosives/InstabridgeProj.cs
++++ b/Content/Projectiles/Explosives/InstabridgeProj.cs
+@@ -72,6 +72,6 @@ public override void OnKill(int timeLeft)
+         }
+ 
+         if (Projectile.ai[2] != 2 && Main.netMode == NetmodeID.Server)
+-            NetMessage.SendTileSquare(-1, 0, (int)(position.Y / 16f), Main.maxTilesX, 1, TileChangeType.None);
++            FargoGlobalTile.SyncArea(0, (int)(position.Y / 16f) - 5, Main.maxTilesX, 6);
+     }
+ }
+\ No newline at end of file
+diff --git a/Content/Projectiles/Explosives/InstatrackProj.cs b/Content/Projectiles/Explosives/InstatrackProj.cs
+index cb7e958..d40c165 100644
+--- a/Content/Projectiles/Explosives/InstatrackProj.cs
++++ b/Content/Projectiles/Explosives/InstatrackProj.cs
+@@ -73,6 +73,6 @@ public override void OnKill(int timeLeft)
+             }
+         }
+         if (Main.netMode == NetmodeID.Server)
+-            NetMessage.SendTileSquare(-1, 0, (int)(position.Y / 16f), Main.maxTilesX, 1, TileChangeType.None);
++            FargoGlobalTile.SyncArea(0, (int)(position.Y / 16f) - 5, Main.maxTilesX, 6);
+     }
+ }
+\ No newline at end of file
+diff --git a/Content/Projectiles/Explosives/MiniDirtInstabridgeProj.cs b/Content/Projectiles/Explosives/MiniDirtInstabridgeProj.cs
+index 8c25d36..3c3e28d 100644
+--- a/Content/Projectiles/Explosives/MiniDirtInstabridgeProj.cs
++++ b/Content/Projectiles/Explosives/MiniDirtInstabridgeProj.cs
+@@ -75,6 +75,6 @@ public override void OnKill(int timeLeft)
+ 
+ 
+         }
+-        NetMessage.SendTileSquare(-1, (int)(min + position.X / 16.0f), (int)(position.Y / 16.0f), max - min + 1, 1);
++        FargoGlobalTile.SyncArea((int)(min + position.X / 16.0f), (int)(position.Y / 16.0f), max - min + 1, 1);
+     }
+ }
+\ No newline at end of file
+diff --git a/Content/Projectiles/Explosives/MiniInstabridgeProj.cs b/Content/Projectiles/Explosives/MiniInstabridgeProj.cs
+index bf75890..4a512e5 100644
+--- a/Content/Projectiles/Explosives/MiniInstabridgeProj.cs
++++ b/Content/Projectiles/Explosives/MiniInstabridgeProj.cs
+@@ -80,6 +80,6 @@ public override void OnKill(int timeLeft)
+         }
+ 
+         int xx = goLeft ? -min - max : min;
+-        NetMessage.SendTileSquare(-1, (int)(xx + position.X / 16.0f), (int)(position.Y / 16.0f), max - min + 1, 1);
++        FargoGlobalTile.SyncArea((int)(xx + position.X / 16.0f), (int)(position.Y / 16.0f), max - min + 1, 1);
+     }
+ }
+\ No newline at end of file
+diff --git a/Content/Projectiles/Explosives/MiniObsInstaBridgeProj.cs b/Content/Projectiles/Explosives/MiniObsInstaBridgeProj.cs
+index d916bff..aa3fa69 100644
+--- a/Content/Projectiles/Explosives/MiniObsInstaBridgeProj.cs
++++ b/Content/Projectiles/Explosives/MiniObsInstaBridgeProj.cs
+@@ -80,6 +80,6 @@ public override void OnKill(int timeLeft)
+         }
+ 
+         int xx = goLeft ? -min - max : min;
+-        NetMessage.SendTileSquare(-1, (int)(xx + position.X / 16.0f), (int)(position.Y / 16.0f), max - min + 1, 1);
++        FargoGlobalTile.SyncArea((int)(xx + position.X / 16.0f), (int)(position.Y / 16.0f), max - min + 1, 1);
+     }
+ }
+\ No newline at end of file
+diff --git a/Content/Projectiles/Explosives/ObsInstaBridgeProj.cs b/Content/Projectiles/Explosives/ObsInstaBridgeProj.cs
+index cf35a98..78ebf3b 100644
+--- a/Content/Projectiles/Explosives/ObsInstaBridgeProj.cs
++++ b/Content/Projectiles/Explosives/ObsInstaBridgeProj.cs
+@@ -55,7 +55,7 @@ public override void OnKill(int timeLeft)
+                 if (tile == null)
+                     continue;
+ 
+-                if (!FargoGlobalProjectile.InstaDestructionCheck(xPosition, y, player, pickaxe))
++                if (!FargoGlobalProjectile.InstaDestructionCheck(xPosition, yPosition, player, pickaxe))
+                     continue;
+ 
+                 FargoGlobalTile.ClearEverything(xPosition, yPosition, keepWires: true);
+@@ -74,6 +74,6 @@ public override void OnKill(int timeLeft)
+             }
+         }
+         if (Main.netMode == NetmodeID.Server)
+-            NetMessage.SendTileSquare(-1, 0, (int)(position.Y / 16f), Main.maxTilesX, 1, TileChangeType.None);
++            FargoGlobalTile.SyncArea(0, (int)(position.Y / 16f) - 5, Main.maxTilesX, 6);
+     }
+ }
+\ No newline at end of file
+diff --git a/Content/Projectiles/RenewalBaseProj.cs b/Content/Projectiles/RenewalBaseProj.cs
+index faf438c..a98b956 100644
+--- a/Content/Projectiles/RenewalBaseProj.cs
++++ b/Content/Projectiles/RenewalBaseProj.cs
+@@ -1,5 +1,6 @@
+ ﻿using Microsoft.Xna.Framework;
+ using System;
++using System.Collections.Generic;
+ using Terraria;
+ using Terraria.Audio;
+ using Terraria.ID;
+@@ -7,6 +8,40 @@
+ 
+ namespace Fargowiltas.Content.Projectiles;
+ 
++/// <summary> Converts the whole world a few columns per tick; doing it at once froze servers for over ten seconds. </summary>
++public class SupremeRenewalSystem : ModSystem
++{
++    private const int ColumnsPerTick = 20;
++    private static readonly Queue<int> pending = new();
++    private static int column;
++
++    public static void Start(int convertType) => pending.Enqueue(convertType);
++
++    public override void PostUpdateEverything()
++    {
++        if (pending.Count == 0)
++            return;
++
++        for (int i = 0; i < ColumnsPerTick && column < Main.maxTilesX; i++, column++)
++        {
++            for (int y = 0; y < Main.maxTilesY; y++)
++                WorldGen.Convert(column, y, pending.Peek(), 0, true, true);
++        }
++
++        if (column >= Main.maxTilesX)
++        {
++            column = 0;
++            pending.Dequeue();
++        }
++    }
++
++    public override void ClearWorld()
++    {
++        pending.Clear();
++        column = 0;
++    }
++}
++
+ public class RenewalBaseProj : ModProjectile
+ {
+     private readonly string name;
+@@ -63,16 +98,7 @@ public override void OnKill(int timeLeft)
+         }
+         if (supreme)
+         {
+-            for (int x = -Main.maxTilesX; x < Main.maxTilesX; x++)
+-            {
+-                for (int y = -Main.maxTilesY; y < Main.maxTilesY; y++)
+-                {
+-                    int xPosition = (int)(x + Projectile.Center.X / 16.0f);
+-                    int yPosition = (int)(y + Projectile.Center.Y / 16.0f);
+-
+-                    WorldGen.Convert(xPosition, yPosition, convertType, 1, true, true);
+-                }
+-            }
++            SupremeRenewalSystem.Start(convertType);
+         }
+         else
+         {
+diff --git a/Fargowiltas.cs b/Fargowiltas.cs
+index 00f2734..2fe3b46 100644
+--- a/Fargowiltas.cs
++++ b/Fargowiltas.cs
+@@ -683,7 +683,7 @@ public override void HandlePacket(BinaryReader reader, int whoAmI)
+                             NPC.waveNumber = 6;
+                             NPC.waveKills = 220;
+                             DD2Event.CheckProgress(NPCID.DD2GoblinT3);
+-                            player.QuickSpawnItem(null, ItemID.DD2EnergyCrystal, (int)(140f * NPC.GetBalance())); // give all missing crystals
++                            Item.NewItem(player.GetSource_FromThis(), player.Center, ItemID.DD2EnergyCrystal, (int)(140f * NPC.GetBalance())); // 1.4.5: QuickSpawnItem no longer works on a server; // give all missing crystals
+                             FargowiltasDetours.BetsyEggUsed = false;
+                             NetMessage.SendData(MessageID.WorldData);
+                         }
 diff --git a/FargowiltasILEdits.cs b/FargowiltasILEdits.cs
 index dfa0f4a..fb91f41 100644
 --- a/FargowiltasILEdits.cs
@@ -1715,3 +2217,14 @@ index dfa0f4a..fb91f41 100644
      }
  }
  /// <summary>
+diff --git a/build.txt b/build.txt
+index 7462442..1477995 100644
+--- a/build.txt
++++ b/build.txt
+@@ -1,5 +1,5 @@
+ author = Fargowilta, Terry N. Muse and Javyz
+-version = 3.4
++version = 3.4.0.1
+ displayName = Fargo's Mutant Mod
+ homepage = http://forums.terraria.org/index.php?threads/fargos-mutant-mod-summons-and-souls.42291/
+ buildIgnore = *.csproj, *.user, obj\*, bin\*, .vs\*, lib\*, .git\*
