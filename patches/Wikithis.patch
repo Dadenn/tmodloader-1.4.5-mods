@@ -1,0 +1,125 @@
+diff --git a/Wikithis.cs b/Wikithis.cs
+index 13f01d5..5474fa0 100644
+--- a/Wikithis.cs
++++ b/Wikithis.cs
+@@ -26,10 +26,8 @@ public sealed partial class Wikithis : Mod {
+ 	public static Regex WikiUrlRegex { get; private set; } = _WikiUrlRegex();
+ 	public static Regex WikiStrRegex { get; private set; } = _WikiStrRegex();
+ 
+-	[GeneratedRegex(@".*\/\{.*\}.*", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
+-	private static partial Regex _WikiUrlRegex();
+-	[GeneratedRegex(@"\{.*\}", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
+-	private static partial Regex _WikiStrRegex();
++	private static Regex _WikiUrlRegex() => new(@".*\/\{.*\}.*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
++	private static Regex _WikiStrRegex() => new(@"\{.*\}", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+ 
+ 	public static GameCulture.CultureName CurrentCulture { get; private set; }
+ 	//private static Lazy<EnglishLanguageManager> EnglishLanguageManager { get; } = new();
+diff --git a/WikithisItem.cs b/WikithisItem.cs
+index 566c593..dc4fcaa 100644
+--- a/WikithisItem.cs
++++ b/WikithisItem.cs
+@@ -29,7 +29,7 @@ public sealed class WikithisItem : GlobalItem {
+ 	private const string TooltipName = $"{nameof(Wikithis)}:Wiki"; // Do not change.
+ 
+ 	public override bool PreDrawTooltipLine(Item item, DrawableTooltipLine line, ref int yOffset) {
+-		bool isAvailable = Wikithis.GetWiki<ItemWiki>().Entries.TryGetValue((short)item.netID, out var wikiEntry) && wikiEntry.IsValid();
++		bool isAvailable = Wikithis.GetWiki<ItemWiki>().Entries.TryGetValue((short)item.type, out var wikiEntry) && wikiEntry.IsValid();
+ 
+ 		if (DrawIcon(item, line)) {
+ 			return false;
+@@ -52,7 +52,7 @@ public sealed class WikithisItem : GlobalItem {
+ 		var origin = new Vector2(0f, 0f);
+ 		var scale = new Vector2(2f / 3f);
+ 
+-		if (!Wikithis.GetWiki<ItemWiki>().HasValidEntry((short)item.netID)) {
++		if (!Wikithis.GetWiki<ItemWiki>().HasValidEntry((short)item.type)) {
+ 			Main.instance.LoadItem(ItemID.WireCutter);
+ 			texture = TextureAssets.Item[ItemID.WireCutter];
+ 			sourceRect.Width = texture.Width();
+@@ -68,7 +68,7 @@ public sealed class WikithisItem : GlobalItem {
+ 		}
+ 
+ 		Main.spriteBatch.Draw(texture.Value, position, sourceRect, Color.White, 0f, origin, scale, 0, 0f);
+-		Utils.DrawBorderStringFourWay(Main.spriteBatch, line.Font, line.Text, position.X, position.Y, line.OverrideColor ?? line.Color, Color.Black, line.Origin);
++		Utils.DrawBorderStringFourWay(Main.spriteBatch, line.Font, line.Text, position.X, position.Y, line.Color, Color.Black, line.Origin);
+ 		return true;
+ 	}
+ 
+@@ -76,13 +76,13 @@ public sealed class WikithisItem : GlobalItem {
+ 		if (!WikithisConfig.Config.TooltipsEnabled)
+ 			return;
+ 
+-		bool tryGet = Wikithis.GetWiki<ItemWiki>().HasValidEntry((short)item.netID);
++		bool tryGet = Wikithis.GetWiki<ItemWiki>().HasValidEntry((short)item.type);
+ 		string text = tryGet
+ 			? Language.GetTextValue("Mods.Wikithis.Click", TooltipHotkeyString(WikithisSystem.WikiKeybind))
+ 			: Language.GetTextValue("Mods.Wikithis.NoWiki");
+ 
+ 		tooltips.Add(new TooltipLine(Mod, TooltipName, Language.GetTextValue("Mods.Wikithis.TextFormatting", text)) {
+-			OverrideColor = !tryGet
++			Color = !tryGet
+ 				? Color.Lerp(Color.LightGray, Color.Pink, 0.5f)
+ 				: Color.LightGray
+ 		});
+diff --git a/icon_small.png b/icon_small.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..4041f539e593652fa32e10fe17210b831eb3e13c
+GIT binary patch
+literal 2652
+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
+KMNUMnLSTZjLl@xy
+
+literal 0
+HcmV?d00001
+

@@ -1,0 +1,1767 @@
+diff --git a/Common/IO/NetCompression.cs b/Common/IO/NetCompression.cs
+index c6e0a6e..80703cd 100644
+--- a/Common/IO/NetCompression.cs
++++ b/Common/IO/NetCompression.cs
+@@ -1,4 +1,4 @@
+-﻿using Ionic.Zlib;
++﻿using System.IO.Compression;
+ using MagicStorage.Items.ErrorDisplay;
+ using System;
+ using System.Collections.Generic;
+@@ -152,10 +152,10 @@ namespace MagicStorage.Common.IO {
+ 		/// <param name="level">The compression level</param>
+ 		/// <returns>The compressed byte array</returns>
+ 		public static byte[] Compress(byte[] data, CompressionLevel level) {
+-			using MemoryStream decompressed = new(data);
+-			using DeflateStream compression = new(decompressed, CompressionMode.Compress, level);
+ 			using MemoryStream compressed = new();
+-			compression.CopyTo(compressed);
++			using (DeflateStream compression = new(compressed, level, leaveOpen: true))
++				compression.Write(data, 0, data.Length);
++
+ 			return compressed.ToArray();
+ 		}
+ 
+@@ -167,7 +167,7 @@ namespace MagicStorage.Common.IO {
+ 		/// <returns>The decompressed byte array</returns>
+ 		public static byte[] Decompress(byte[] data, CompressionLevel level) {
+ 			using MemoryStream compressed = new(data);
+-			using DeflateStream decompression = new(compressed, CompressionMode.Decompress, level);
++			using DeflateStream decompression = new(compressed, CompressionMode.Decompress);
+ 			using MemoryStream decompressed = new();
+ 			decompression.CopyTo(decompressed);
+ 			return decompressed.ToArray();
+diff --git a/Common/Systems/MagicCache.cs b/Common/Systems/MagicCache.cs
+index 560713b..38fc104 100644
+--- a/Common/Systems/MagicCache.cs
++++ b/Common/Systems/MagicCache.cs
+@@ -42,7 +42,7 @@ public class MagicCache : ModSystem
+ 				// Check recipe groups
+ 				foreach (int id in recipe.acceptedGroups) {
+ 					RecipeGroup group = RecipeGroup.recipeGroups[id];
+-					if (group.ContainsItem(itemType)) {
++					if (group.Contains(itemType)) {
+ 						yield return recipe;
+ 						break;
+ 					}
+@@ -59,7 +59,7 @@ public class MagicCache : ModSystem
+ 		public LazyRecipeTile(int tileType) {
+ 			this.tileType = tileType;
+ 
+-			lazy = new(() => EnabledRecipes.Where(r => r.requiredTile.Any(t => t == this.tileType)).ToArray(), isThreadSafe: false);
++			lazy = new(() => EnabledRecipes.Where(r => r.GetRequiredTiles().Any(t => t == this.tileType)).ToArray(), isThreadSafe: false);
+ 		}
+ 
+ 		public Recipe[] Value => lazy.Value;
+@@ -202,7 +202,7 @@ public class MagicCache : ModSystem
+ 				list.Add(recipe);
+ 			}
+ 
+-			foreach (var tile in recipe.requiredTile)
++			foreach (var tile in recipe.GetRequiredTiles())
+ 			{
+ 				if (!hasTile.TryGetValue(tile, out var list))
+ 					hasTile[tile] = list = new();
+diff --git a/Common/Systems/MagicRecipes.cs b/Common/Systems/MagicRecipes.cs
+index bc9177e..554ef27 100644
+--- a/Common/Systems/MagicRecipes.cs
++++ b/Common/Systems/MagicRecipes.cs
+@@ -57,83 +57,67 @@ namespace MagicStorage.Common.Systems {
+ 			string any = Language.GetTextValue("LegacyMisc.37");
+ 
+ 			int[] items = GetItems(ItemID.Chest, static item => item.createTile > -1 && TileID.Sets.BasicChest[item.createTile]);
+-			RecipeGroup group = new(() => $"{any} Chest", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyChest", group);
++			RecipeGroup group = RecipeGroup.Register("MagicStorage:AnyChest", () => $"{any} Chest", items);
+ 			RegisterGroupClone(group, nameof(ItemID.Chest));
+ 
+ 			items = new int[] { ItemID.SnowBlock, ItemID.IceBlock, ItemID.PurpleIceBlock, ItemID.PinkIceBlock, ItemID.RedIceBlock };
+-			group = new RecipeGroup(() => $"{any} {Language.GetTextValue("Mods.MagicStorage.SnowBiomeBlock")}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnySnowBiomeBlock", group);
++			group = RecipeGroup.Register("MagicStorage:AnySnowBiomeBlock", () => $"{any} {Language.GetTextValue("Mods.MagicStorage.SnowBiomeBlock")}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.SnowBlock));
+ 
+ 			items = new[] { ItemID.Diamond, ModContent.ItemType<ShadowDiamond>() };
+-			group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.Diamond)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyDiamond", group);
++			group = RecipeGroup.Register("MagicStorage:AnyDiamond", () => $"{any} {Lang.GetItemNameValue(ItemID.Diamond)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.Diamond));
+ 
+ 			items = GetItems(ItemID.WorkBench, static item => item.createTile is TileID.WorkBenches);
+-			group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.WorkBench)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyWorkBench", group);
++			group = RecipeGroup.Register("MagicStorage:AnyWorkBench", () => $"{any} {Lang.GetItemNameValue(ItemID.WorkBench)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.WorkBench));
+ 
+ 			items = new int[] { ItemID.IronAnvil, ItemID.LeadAnvil };
+-			group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.IronAnvil)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyPreHmAnvil", group);
++			group = RecipeGroup.Register("MagicStorage:AnyPreHmAnvil", () => $"{any} {Lang.GetItemNameValue(ItemID.IronAnvil)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.IronAnvil));
+ 
+ 			items = new int[] { ItemID.Bottle, ItemID.PinkVase, ItemID.Mug, ItemID.DynastyCup, ItemID.WineGlass, ItemID.HoneyCup, ItemID.SteampunkCup };
+-			group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.Bottle)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyBottle", group);
++			group = RecipeGroup.Register("MagicStorage:AnyBottle", () => $"{any} {Lang.GetItemNameValue(ItemID.Bottle)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.Bottle));
+ 
+ 			items = GetItems(ItemID.MetalSink, static item => item.createTile is TileID.Sinks);
+-			group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.MetalSink)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnySink", group);
++			group = RecipeGroup.Register("MagicStorage:AnySink", () => $"{any} {Lang.GetItemNameValue(ItemID.MetalSink)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.MetalSink));
+ 
+ 			items = GetItems(ItemID.WoodenTable, static item => item.createTile is TileID.Tables or TileID.Tables2);
+-			group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.WoodenTable)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyTable", group);
++			group = RecipeGroup.Register("MagicStorage:AnyTable", () => $"{any} {Lang.GetItemNameValue(ItemID.WoodenTable)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.WoodenTable));
+ 
+ 			items = new int[] { ItemID.CookingPot, ItemID.Cauldron };
+-			group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.CookingPot)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyCookingPot", group);
++			group = RecipeGroup.Register("MagicStorage:AnyCookingPot", () => $"{any} {Lang.GetItemNameValue(ItemID.CookingPot)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.CookingPot));
+ 
+ 			items = new int[] { ItemID.MythrilAnvil, ItemID.OrichalcumAnvil };
+-			group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.MythrilAnvil)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyHmAnvil", group);
++			group = RecipeGroup.Register("MagicStorage:AnyHmAnvil", () => $"{any} {Lang.GetItemNameValue(ItemID.MythrilAnvil)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.MythrilAnvil));
+ 
+ 			items = new int[] { ItemID.AdamantiteForge, ItemID.TitaniumForge };
+-			group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.AdamantiteForge)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyHmFurnace", group);
++			group = RecipeGroup.Register("MagicStorage:AnyHmFurnace", () => $"{any} {Lang.GetItemNameValue(ItemID.AdamantiteForge)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.AdamantiteForge));
+ 
+ 			items = GetItems(ItemID.Bookcase, static item => item.createTile is TileID.Bookcases);
+-			group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.Bookcase)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyBookcase", group);
++			group = RecipeGroup.Register("MagicStorage:AnyBookcase", () => $"{any} {Lang.GetItemNameValue(ItemID.Bookcase)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.Bookcase));
+ 
+ 			items = GetItems(ItemID.Tombstone, static item => item.createTile is TileID.Tombstones);
+-			group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.Tombstone)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyTombstone", group);
++			group = RecipeGroup.Register("MagicStorage:AnyTombstone", () => $"{any} {Lang.GetItemNameValue(ItemID.Tombstone)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.Tombstone));
+ 
+ 			items = GetItems(ItemID.Campfire, static item => item.createTile is TileID.Campfire);
+-			group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.Campfire)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyCampfire", group);
++			group = RecipeGroup.Register("MagicStorage:AnyCampfire", () => $"{any} {Lang.GetItemNameValue(ItemID.Campfire)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.Campfire));
+ 
+ 			items = GetItems(ItemID.Toilet, static item => item.createTile is TileID.Toilets);
+-			toiletRecipeGroup = group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.Toilet)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyToilet", group);
++			toiletRecipeGroup = group = RecipeGroup.Register("MagicStorage:AnyToilet", () => $"{any} {Lang.GetItemNameValue(ItemID.Toilet)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.Toilet));
+ 
+ 			items = GetItems(startID: ItemID.FishingBobber, endID: ItemID.FishingBobberGlowingRainbow);
+-			fishingBobberRecipeGroup = group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.FishingBobber)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyFishingBobber", group);
++			fishingBobberRecipeGroup = group = RecipeGroup.Register("MagicStorage:AnyFishingBobber", () => $"{any} {Lang.GetItemNameValue(ItemID.FishingBobber)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.FishingBobber));
+ 
+ 			items = new[] { ModContent.ItemType<DemonAltar>(), ModContent.ItemType<CrimsonAltar>() };
+@@ -152,40 +136,38 @@ namespace MagicStorage.Common.Systems {
+ 				items[^1] = LuiAFK.Find<ModItem>("CrimsonAltar").Type;
+ 			}
+ 
+-			group = new RecipeGroup(() => $"{any} {Language.GetTextValue("MapObject.DemonAltar")}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyDemonAltar", group);
++			group = RecipeGroup.Register("MagicStorage:AnyDemonAltar", () => $"{any} {Language.GetTextValue("MapObject.DemonAltar")}", items);
+ 
+ 			items = new int[] { ItemID.SilverBar, ItemID.TungstenBar };
+-			group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.SilverBar)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnySilverBar", group);
++			group = RecipeGroup.Register("MagicStorage:AnySilverBar", () => $"{any} {Lang.GetItemNameValue(ItemID.SilverBar)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.SilverBar));
+ 
+ 			items = new int[] { ItemID.MythrilBar, ItemID.OrichalcumBar };
+-			group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.MythrilBar)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyMythrilBar", group);
++			group = RecipeGroup.Register("MagicStorage:AnyMythrilBar", () => $"{any} {Lang.GetItemNameValue(ItemID.MythrilBar)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.MythrilBar));
+ 
+ 			items = new int[] { ItemID.DemoniteBar, ItemID.CrimtaneBar };
+-			group = new RecipeGroup(() => $"{any} {Lang.GetItemNameValue(ItemID.DemoniteBar)}", items);
+-			RecipeGroup.RegisterGroup("MagicStorage:AnyDemoniteBar", group);
++			group = RecipeGroup.Register("MagicStorage:AnyDemoniteBar", () => $"{any} {Lang.GetItemNameValue(ItemID.DemoniteBar)}", items);
+ 			RegisterGroupClone(group, nameof(ItemID.DemoniteBar));
+ 
+ 			ModLoadingProgressHelper.SetLoadingSubProgressText("");
+ 		}
+ 
+ 		private static void RegisterGroupClone(RecipeGroup original, string groupName) {
+-			// If the group already exists, union the sets and overwrite the reference
+-			// Otherwise, make a new group that's a copy of the original group
+-			if (RecipeGroup.recipeGroupIDs.TryGetValue(groupName, out int groupID)) {
+-				RecipeGroup group = RecipeGroup.recipeGroups[groupID];
+-				original.ValidItems.UnionWith(group.ValidItems);
+-				group.ValidItems = original.ValidItems;
+-			} else {
+-				RecipeGroup group = new RecipeGroup(original.GetText, new int[1]);
+-				group.ValidItems = original.ValidItems;
+-				group.IconicItemId = original.IconicItemId;
+-				RecipeGroup.RegisterGroup(groupName, group);
+-			}
++			// If the group already exists, give both groups the same items
++			// Otherwise, make a new group that is a copy of the original group
++			if (Utility.TryGetRecipeGroup(groupName, out RecipeGroup group)) {
++				foreach (int item in group.Items.ToArray()) {
++					if (!original.Contains(item))
++						original.Add(item);
++				}
++
++				foreach (int item in original.Items.ToArray()) {
++					if (!group.Contains(item))
++						group.Add(item);
++				}
++			} else
++				RecipeGroup.Register(groupName, original.GetText, original.Items.ToArray());
+ 		}
+ 	}
+ }
+diff --git a/Common/Systems/MagicUI.cs b/Common/Systems/MagicUI.cs
+index 731dfb5..8387a3d 100644
+--- a/Common/Systems/MagicUI.cs
++++ b/Common/Systems/MagicUI.cs
+@@ -382,7 +382,7 @@ public class MagicUI : ModSystem
+ 		}
+ 
+ 		if (layoutWasForciblyChanged) {
+-			Main.NewTextMultiline(Language.GetTextValue("Mods.Magicstorage.ForcedLayoutChange"), c: Color.Red);
++			Main.NewTextMultiline(Language.GetTextValue("Mods.MagicStorage.ForcedLayoutChange"), c: Color.Red);
+ 			layoutWasForciblyChanged = false;
+ 			pendingClose = false;
+ 		} else if (pendingClose) {
+diff --git a/Common/Systems/Netcode.cs b/Common/Systems/Netcode.cs
+index 88aaa13..f8f9f98 100644
+--- a/Common/Systems/Netcode.cs
++++ b/Common/Systems/Netcode.cs
+@@ -78,7 +78,7 @@ namespace MagicStorage.Common.Systems {
+ 
+ 				if (oldType != item.type || oldStack != item.stack) {
+ 					playSound = true;
+-					Chest.VisualizeChestTransfer(depositOrigin, center.Position.ToWorldCoordinates(16, 16), ContentSamples.ItemsByType[oldType], oldStack - item.stack);
++					Chest.VisualizeChestTransfer(depositOrigin, center.Position.ToWorldCoordinates(16, 16), oldType, Chest.ItemTransferVisualizationSettings.PlayerToChest);
+ 				}
+ 
+ 				if (item.stack <= 0)
+diff --git a/Common/Systems/RecurrentRecipes/AvailableRecipeObjects.cs b/Common/Systems/RecurrentRecipes/AvailableRecipeObjects.cs
+index e40d34f..a7a88ac 100644
+--- a/Common/Systems/RecurrentRecipes/AvailableRecipeObjects.cs
++++ b/Common/Systems/RecurrentRecipes/AvailableRecipeObjects.cs
+@@ -33,7 +33,7 @@ namespace MagicStorage.Common.Systems.RecurrentRecipes {
+ 		}
+ 
+ 		public bool CanUseRecipe(Recipe recipe) {
+-			foreach (int tile in recipe.requiredTile) {
++			foreach (int tile in recipe.GetRequiredTiles()) {
+ 				if (!IsTileAvailable(tile))
+ 					return false;
+ 			}
+@@ -62,7 +62,7 @@ namespace MagicStorage.Common.Systems.RecurrentRecipes {
+ 			bool usedRecipeGroup = false;
+ 			foreach (int groupID in recipe.acceptedGroups) {
+ 				RecipeGroup group = RecipeGroup.recipeGroups[groupID];
+-				if (group.ContainsItem(item)) {
++				if (group.Contains(item)) {
+ 					foreach (int groupItem in group.ValidItems) {
+ 						if (TryGetIngredientQuantity(groupItem, out quantity)) {
+ 							stack += quantity;
+diff --git a/Common/Systems/RecurrentRecipes/OrderedRecipeTree.cs b/Common/Systems/RecurrentRecipes/OrderedRecipeTree.cs
+index 647060c..f7442c2 100644
+--- a/Common/Systems/RecurrentRecipes/OrderedRecipeTree.cs
++++ b/Common/Systems/RecurrentRecipes/OrderedRecipeTree.cs
+@@ -159,7 +159,7 @@ namespace MagicStorage.Common.Systems.RecurrentRecipes {
+ 		}
+ 
+ 		public IEnumerable<int> GetRequiredTiles() {
+-			return GetAllRecipes().SelectMany(static r => r.requiredTile).Distinct();
++			return GetAllRecipes().SelectMany(static r => r.GetRequiredTiles()).Distinct();
+ 		}
+ 
+ 		public bool HasCondition(Condition condition) {
+@@ -248,7 +248,7 @@ namespace MagicStorage.Common.Systems.RecurrentRecipes {
+ 					bool usedRecipeGroup = false;
+ 					foreach (int groupID in recipe.acceptedGroups) {
+ 						RecipeGroup group = RecipeGroup.recipeGroups[groupID];
+-						if (group.ContainsItem(item.type)) {
++						if (group.Contains(item.type)) {
+ 							// Consume from the excess results first
+ 							foreach (int groupItem in group.ValidItems) {
+ 								if (excessIndicies.TryGetValue(groupItem, out excessIndex)) {
+@@ -327,7 +327,7 @@ namespace MagicStorage.Common.Systems.RecurrentRecipes {
+ 				}
+ 
+ 				recipes.Add(new RecursedRecipe(context.depth, recipe));
+-				requiredTiles.UnionWith(recipe.requiredTile);
++				requiredTiles.UnionWith(recipe.GetRequiredTiles());
+ 				requiredConditions.UnionWith(recipe.Conditions);
+ 			}
+ 		}
+diff --git a/Common/Systems/RecurrentRecipes/RecipeIngredientInfo.cs b/Common/Systems/RecurrentRecipes/RecipeIngredientInfo.cs
+index 2e929f3..09750b3 100644
+--- a/Common/Systems/RecurrentRecipes/RecipeIngredientInfo.cs
++++ b/Common/Systems/RecurrentRecipes/RecipeIngredientInfo.cs
+@@ -26,7 +26,7 @@ namespace MagicStorage.Common.Systems.RecurrentRecipes {
+ 
+ 			foreach (int id in recipeInfo.sourceRecipe.acceptedGroups) {
+ 				RecipeGroup group = RecipeGroup.recipeGroups[id];
+-				if (group.ContainsItem(recipeItem))
++				if (group.Contains(recipeItem))
+ 					types.UnionWith(group.ValidItems);
+ 			}
+ 
+@@ -83,7 +83,7 @@ namespace MagicStorage.Common.Systems.RecurrentRecipes {
+ 						RecipeGroup group = RecipeGroup.recipeGroups[groupID];
+ 
+ 						// Attempt to use items that are valid in the group
+-						if (group.ContainsItem(item.type)) {
++						if (group.Contains(item.type)) {
+ 							foreach (int groupItem in group.ValidItems) {
+ 								if (blockedRecipeIngredient > 0 && groupItem == blockedRecipeIngredient)
+ 									goto checkNextTree;
+diff --git a/Common/Systems/Shimmering/ShimmerMetrics.cs b/Common/Systems/Shimmering/ShimmerMetrics.cs
+index df0fc6a..12673f4 100644
+--- a/Common/Systems/Shimmering/ShimmerMetrics.cs
++++ b/Common/Systems/Shimmering/ShimmerMetrics.cs
+@@ -208,10 +208,13 @@ namespace MagicStorage.Common.Systems.Shimmering {
+ 		[ThreadStatic]
+ 		internal static int? DecraftAmountStackOverride;
+ 
++		// Called through a delegate since the JIT can inline methods this small, which would skip ShimmerHelperILEdits
++		private static readonly Func<Item, int> _findDecraftAmount = typeof(Item).GetMethod(nameof(Item.FindDecraftAmount)).CreateDelegate<Func<Item, int>>();
++
+ 		public static int GetDecraftAmount(int type, int stack) {
+ 			DecraftAmountStackOverride = stack;
+ 
+-			int result = ContentSamples.ItemsByType[type].FindDecraftAmount();
++			int result = _findDecraftAmount(ContentSamples.ItemsByType[type]);
+ 
+ 			DecraftAmountStackOverride = null;
+ 
+diff --git a/Common/Systems/StorageWorld.cs b/Common/Systems/StorageWorld.cs
+index ee7b081..5d5ef4e 100644
+--- a/Common/Systems/StorageWorld.cs
++++ b/Common/Systems/StorageWorld.cs
+@@ -336,7 +336,7 @@ namespace MagicStorage.Common.Systems
+ 				moddedDiamonds.Add(reader.ReadInt32());
+ 		}
+ 
+-		public override void ModifyWorldGenTasks(List<GenPass> tasks, ref double totalWeight) {
++		public override void ModifyWorldGenTasks(List<GenPass> tasks) {
+ 			if (!MagicStorageServerConfig.AllowAutomatonToMoveIn)
+ 				return;
+ 
+diff --git a/Common/Utils/Utility.Crafting.cs b/Common/Utils/Utility.Crafting.cs
+index 4222e49..abae617 100644
+--- a/Common/Utils/Utility.Crafting.cs
++++ b/Common/Utils/Utility.Crafting.cs
+@@ -45,13 +45,13 @@ namespace MagicStorage {
+ 						break;
+ 				}
+ 
+-				TileLoader.AdjTiles(Main.LocalPlayer, item.createTile);
++				player.SetAdjTile(item.createTile);
+ 
+-				if (TileID.Sets.CountsAsWaterSource[item.createTile])
++				if (TileID.Sets.CountsAsLiquidForCrafting[item.createTile][LiquidID.Water])
+ 					player.adjWater = true;
+-				if (TileID.Sets.CountsAsLavaSource[item.createTile])
++				if (TileID.Sets.CountsAsLiquidForCrafting[item.createTile][LiquidID.Lava])
+ 					player.adjLava = true;
+-				if (TileID.Sets.CountsAsHoneySource[item.createTile])
++				if (TileID.Sets.CountsAsLiquidForCrafting[item.createTile][LiquidID.Honey])
+ 					player.adjHoney = true;
+ 				if (player.adjTile[TileID.Tombstones])
+ 					hasGraveyard = true;
+diff --git a/Common/Utils/Utility.PylonMethods.cs b/Common/Utils/Utility.PylonMethods.cs
+index 830125d..af69837 100644
+--- a/Common/Utils/Utility.PylonMethods.cs
++++ b/Common/Utils/Utility.PylonMethods.cs
+@@ -13,9 +13,7 @@ namespace MagicStorage {
+ 
+ 		private static void CheckNPCDanger(TeleportPylonInfo info, ref bool flag) {
+ 			flag &= !NPC.AnyDanger(quickBossNPCCheck: false, ignorePillarsAndMoonlordCountdown: true);
+-			flag = PylonLoader.ValidTeleportCheck_PreAnyDanger(info) is bool value
+-				? value
+-				: info.ModPylon?.ValidTeleportCheck_AnyDanger(info) ?? flag;
++			// NOTE: 1.4.5 removed the danger check from pylons along with its ModPylon and GlobalPylon hooks.  Remote access keeps its own check.
+ 		}
+ 
+ 		private static void CheckLihzahrdPylon(TeleportPylonInfo info, ref bool flag) {
+@@ -30,11 +28,10 @@ namespace MagicStorage {
+ 				SceneMetrics sceneMetrics = Main.PylonSystem._sceneMetrics;
+ 				SceneMetricsScanSettings settings = new SceneMetricsScanSettings {
+ 					VisualScanArea = null,
+-					BiomeScanCenterPositionInWorld = info.PositionInTiles.ToWorldCoordinates(),
+-					ScanOreFinderData = false
++					BiomeScanCenterPositionInWorld = info.PositionInTiles.ToWorldCoordinates()
+ 				};
+ 
+-				sceneMetrics.ScanAndExportToMain(settings);
++				sceneMetrics.Scan(settings);
+ 				flag = DoesPylonAcceptTeleportation(info, player);
+ 			} catch {
+ 				// Swallow any exceptions and assume that the pylon was invalid
+diff --git a/Common/Utils/Utility.RecipeGroups.cs b/Common/Utils/Utility.RecipeGroups.cs
+new file mode 100644
+index 0000000..3dd7442
+--- /dev/null
++++ b/Common/Utils/Utility.RecipeGroups.cs
+@@ -0,0 +1,14 @@
++using System.Linq;
++using Terraria;
++
++namespace MagicStorage {
++	partial class Utility {
++		/// <summary>
++		/// Finds a registered recipe group by its key.  Replaces the <c>RecipeGroup.recipeGroupIDs</c> lookup from before Terraria 1.4.5.
++		/// </summary>
++		public static bool TryGetRecipeGroup(string key, out RecipeGroup group) {
++			group = RecipeGroup.recipeGroups.Values.FirstOrDefault(g => g.Key == key);
++			return group is not null;
++		}
++	}
++}
+diff --git a/Common/Utils/Utility.RecipeHistory.cs b/Common/Utils/Utility.RecipeHistory.cs
+index 8cda785..b52db93 100644
+--- a/Common/Utils/Utility.RecipeHistory.cs
++++ b/Common/Utils/Utility.RecipeHistory.cs
+@@ -16,7 +16,7 @@ namespace MagicStorage {
+ 		internal static bool RecipesMatchForHistory(Recipe recipe1, Recipe recipe2) {
+ 			return recipe1.createItem.type == recipe2.createItem.type
+ 				&& recipe1.requiredItem.SequenceEqual(recipe2.requiredItem, ItemTypeComparer.Instance)
+-				&& recipe1.requiredTile.SequenceEqual(recipe2.requiredTile, EqualityComparer<int>.Default);
++				&& recipe1.requiredTile == recipe2.requiredTile;
+ 		}
+ 	}
+ }
+diff --git a/Common/Utils/Utility.RequiredTile.cs b/Common/Utils/Utility.RequiredTile.cs
+new file mode 100644
+index 0000000..dc5bb4c
+--- /dev/null
++++ b/Common/Utils/Utility.RequiredTile.cs
+@@ -0,0 +1,15 @@
++using System.Collections.Generic;
++using Terraria;
++
++namespace MagicStorage {
++	partial class Utility {
++		/// <summary>
++		/// Terraria 1.4.5 recipes only have a single required tile, with -1 meaning "by hand".<br/>
++		/// Magic Storage still handles stations as collections, since recursive crafting can use many of them.
++		/// </summary>
++		public static IEnumerable<int> GetRequiredTiles(this Recipe recipe) {
++			if (recipe.requiredTile >= 0)
++				yield return recipe.requiredTile;
++		}
++	}
++}
+diff --git a/Common/Utils/Utility.StorageToPylon.cs b/Common/Utils/Utility.StorageToPylon.cs
+index 648daf5..4acbb87 100644
+--- a/Common/Utils/Utility.StorageToPylon.cs
++++ b/Common/Utils/Utility.StorageToPylon.cs
+@@ -223,8 +223,6 @@ namespace MagicStorage {
+ 			if (info.ModPylon is ModPylon destinationPylon)
+ 				destinationPylon.ValidTeleportCheck_DestinationPostCheck(info, ref flag, ref key);
+ 
+-			player.ForceUpdateBiomes();
+-
+ 			NearbyEffectsBlockingDuringPylonScanningDetour.DoBlockHooks = false;
+ 
+ 			return flag;
+diff --git a/Components/RemoteAccess.cs b/Components/RemoteAccess.cs
+index 5526c90..df00c30 100644
+--- a/Components/RemoteAccess.cs
++++ b/Components/RemoteAccess.cs
+@@ -50,7 +50,7 @@ namespace MagicStorage.Components
+ 					if (item.type == ModContent.ItemType<LocatorDisk>())
+ 						locator.Location = Point16.NegativeOne;
+ 					else
+-						item.SetDefaults();
++						item.SetDefaults(0);
+ 				}
+ 
+ 				if (player.selectedItem == 58)
+diff --git a/Components/StorageAccess.cs b/Components/StorageAccess.cs
+index 4cccbff..8deb842 100644
+--- a/Components/StorageAccess.cs
++++ b/Components/StorageAccess.cs
+@@ -109,7 +109,7 @@ namespace MagicStorage.Components
+ 			{
+ 				modPlayer.CloseStorage();
+ 				SoundEngine.PlaySound(SoundID.MenuClose);
+-				Recipe.FindRecipes();
++				Recipe.UpdateRecipeList();
+ 			}
+ 			else
+ 			{
+@@ -123,12 +123,12 @@ namespace MagicStorage.Components
+ 				if (PlayerInput.GrappleAndInteractAreShared)
+ 					PlayerInput.Triggers.JustPressed.Grapple = false;
+ 				Main.playerInventory = true;
+-				Main.recBigList = false;
++				Main.PipsUseGrid = false;
+ 				Main.CreativeMenu.CloseMenu();
+ 				if (TileEntity.ByPosition.TryGetValue(toOpen, out TileEntity te) && te is TEStorageComponent)
+ 					player.tileEntityAnchor.Set(te.ID, i, j);
+ 				SoundEngine.PlaySound(hadChestOpen || hadOtherOpen ? SoundID.MenuTick : SoundID.MenuOpen);
+-				Recipe.FindRecipes();
++				Recipe.UpdateRecipeList();
+ 			}
+ 		}
+ 
+diff --git a/Components/StorageConnector.cs b/Components/StorageConnector.cs
+index 76e7e70..26c6bf1 100644
+--- a/Components/StorageConnector.cs
++++ b/Components/StorageConnector.cs
+@@ -33,7 +33,7 @@ namespace MagicStorage.Components
+ 			RegisterItemDrop(ModContent.ItemType<Items.StorageConnector>());
+    
+ 			// Make the tile count as a door for housing purposes (like how platforms work)
+-			AddToArray(ref TileID.Sets.RoomNeeds.CountsAsDoor);
++			TileID.Sets.RoomNeeds.CountsAsDoor[Type] = true;
+ 		}
+ 
+ 		public static int CanPlace(int i, int j, int type, int style, int direction, int alternative)
+diff --git a/Components/StorageUnit.cs b/Components/StorageUnit.cs
+index 4d252c5..b215c93 100644
+--- a/Components/StorageUnit.cs
++++ b/Components/StorageUnit.cs
+@@ -151,7 +151,7 @@ namespace MagicStorage.Components
+ 
+ 			item.stack--;
+ 			if (item.stack <= 0)
+-				item.SetDefaults();
++				item.SetDefaults(0);
+ 			if (player.selectedItem == 58)
+ 				Main.mouseItem = item.Clone();
+ 
+diff --git a/Components/TECraftingAccess.cs b/Components/TECraftingAccess.cs
+index 2505252..cb4dd4c 100644
+--- a/Components/TECraftingAccess.cs
++++ b/Components/TECraftingAccess.cs
+@@ -167,7 +167,7 @@ namespace MagicStorage.Components
+ 					stations.Add(nItem);
+ 					item.stack--;
+ 					if (item.stack <= 0)
+-						item.SetDefaults();
++						item.SetDefaults(0);
+ 
+ 					if (Main.netMode != NetmodeID.Server)
+ 						UpdateRecipesFromStationAction(nItem);
+@@ -184,7 +184,7 @@ namespace MagicStorage.Components
+ 				ModPacket packet = PrepareClientRequest(Operation.Deposit);
+ 				ItemIO.Send(item, packet, true, true);
+ 				packet.Send();
+-				item.SetDefaults(0, true);
++				item.SetDefaults(0);
+ 			}
+ 			else
+ 			{
+diff --git a/Components/TEStorageHeart.cs b/Components/TEStorageHeart.cs
+index e56c2cf..29e3095 100644
+--- a/Components/TEStorageHeart.cs
++++ b/Components/TEStorageHeart.cs
+@@ -668,7 +668,7 @@ namespace MagicStorage.Components
+ 				ModPacket packet = PrepareClientRequest(Operation.Deposit);
+ 				ItemIO.Send(item, packet, true, true);
+ 				packet.Send();
+-				item.SetDefaults(0, true);
++				item.SetDefaults(0);
+ 
+ 				netcodeUpdate = true;
+ 				netDesync = 0;
+@@ -707,7 +707,7 @@ namespace MagicStorage.Components
+ 
+ 				foreach (Item item in items)
+ 				{
+-					item.SetDefaults(0, true);
++					item.SetDefaults(0);
+ 				}
+ 				changed = true;
+ 
+diff --git a/Components/TEStorageUnit.cs b/Components/TEStorageUnit.cs
+index 10002ad..ded956b 100644
+--- a/Components/TEStorageUnit.cs
++++ b/Components/TEStorageUnit.cs
+@@ -1,4 +1,4 @@
+-using Ionic.Zlib;
++using System.IO.Compression;
+ using MagicStorage.Common.IO;
+ using MagicStorage.Common.Systems;
+ using MagicStorage.CrossMod;
+@@ -171,7 +171,7 @@ namespace MagicStorage.Components
+ 			{
+ 				Item item = toDeposit.Clone();
+ 				items.Add(item);
+-				toDeposit.SetDefaults(0, true);
++				toDeposit.SetDefaults(0);
+ 				hasChange = true;
+ 				finished = true;
+ 			}
+@@ -640,7 +640,7 @@ namespace MagicStorage.Components
+ 			bitWriter.Flush();
+ 			writer.Flush();
+ 
+-			byte[] data = NetCompression.Compress(buffer.GetBuffer(), CompressionLevel.BestCompression);
++			byte[] data = NetCompression.Compress(buffer.GetBuffer(), CompressionLevel.SmallestSize);
+ 
+ 			/* Sends the buffer through the network */
+ 			trueWriter.Write((ushort)data.Length);
+@@ -654,7 +654,7 @@ namespace MagicStorage.Components
+ 		{
+ 			/* Reads the buffer off the network */
+ 			ushort bufferLen = trueReader.ReadUInt16();
+-			using MemoryStream decompressedStream = new MemoryStream(NetCompression.Decompress(trueReader.ReadBytes(bufferLen), CompressionLevel.BestCompression));
++			using MemoryStream decompressedStream = new MemoryStream(NetCompression.Decompress(trueReader.ReadBytes(bufferLen), CompressionLevel.SmallestSize));
+ 			using BinaryReader reader = new(decompressedStream);
+ 
+ 			base.NetReceive(reader);
+diff --git a/CraftingGUI.cs b/CraftingGUI.cs
+index 11067f0..7ed7ac5 100644
+--- a/CraftingGUI.cs
++++ b/CraftingGUI.cs
+@@ -88,7 +88,7 @@ namespace MagicStorage
+ 			foreach (int num in recipe.acceptedGroups)
+ 			{
+ 				RecipeGroup recipeGroup = RecipeGroup.recipeGroups[num];
+-				if (recipeGroup.ContainsItem(inventoryType) && recipeGroup.ContainsItem(requiredType))
++				if (recipeGroup.Contains(inventoryType) && recipeGroup.Contains(requiredType))
+ 					return true;
+ 			}
+ 
+diff --git a/CrossMod/StorageAggregator.cs b/CrossMod/StorageAggregator.cs
+index 95c5168..ac998e1 100644
+--- a/CrossMod/StorageAggregator.cs
++++ b/CrossMod/StorageAggregator.cs
+@@ -196,7 +196,7 @@ namespace MagicStorage.CrossMod {
+ 						tag["data"] = saveData;
+ 				} else {
+ 					tag["mod"] = "Terraria";
+-					tag["id"] = item.netID;
++					tag["id"] = item.type;
+ 				}
+ 
+ 				if (PrefixLoader.GetPrefix(item.prefix) is ModPrefix prefix) {
+diff --git a/Edits/BiomeGlobeDetour.cs b/Edits/BiomeGlobeDetour.cs
+index 6eebf8e..0730b15 100644
+--- a/Edits/BiomeGlobeDetour.cs
++++ b/Edits/BiomeGlobeDetour.cs
+@@ -11,19 +11,19 @@ public class BiomeGlobeDetour : Edit
+ {
+ 	public override void LoadEdits()
+ 	{
+-		OnRecipe.FindRecipes += Recipe_FindRecipes;
++		OnRecipe.UpdateRecipeList += Recipe_UpdateRecipeList;
+ 	}
+ 
+ 	public override void UnloadEdits()
+ 	{
+-		OnRecipe.FindRecipes -= Recipe_FindRecipes;
++		OnRecipe.UpdateRecipeList -= Recipe_UpdateRecipeList;
+ 	}
+ 
+-	private static void Recipe_FindRecipes(OnRecipe.orig_FindRecipes orig, bool canDelayCheck)
++	private static void Recipe_UpdateRecipeList(OnRecipe.orig_UpdateRecipeList orig)
+ 	{
+ 		// For whatever reason, this hook can end up running during worldgen and the main menu
+-		if (Main.gameMenu || WorldGen.gen) {
+-			orig(canDelayCheck);
++		if (Main.gameMenu || WorldGen.isGeneratingOrLoadingWorld) {
++			orig();
+ 			return;
+ 		}
+ 
+@@ -49,7 +49,7 @@ public class BiomeGlobeDetour : Edit
+ 			player.adjHoney = true;
+ 		}
+ 
+-		orig(canDelayCheck);
++		orig();
+ 
+ 		player.ZoneGraveyard = oldGraveyard;
+ 		player.ZoneSnow = oldSnow;
+diff --git a/Edits/CatchExtraCraftsDetour.cs b/Edits/CatchExtraCraftsDetour.cs
+index be3558a..d5f09fa 100644
+--- a/Edits/CatchExtraCraftsDetour.cs
++++ b/Edits/CatchExtraCraftsDetour.cs
+@@ -1,32 +1,55 @@
+-﻿#nullable enable
++#nullable enable
++using Microsoft.Xna.Framework;
+ using SerousCommonLib.API;
+ using Terraria;
+ using Terraria.DataStructures;
++using OnCommonCode = Terraria.GameContent.ItemDropRules.On_CommonCode;
+ using OnPlayer = Terraria.On_Player;
+ 
+ namespace MagicStorage.Edits;
+ 
++/// <summary>
++/// Catches items that would be given to the player while a craft is being performed or simulated
++/// </summary>
+ public class CatchExtraCraftsDetour : Edit
+ {
+ 	public override void LoadEdits()
+ 	{
+-		OnPlayer.QuickSpawnItem_IEntitySource_int_int += OnPlayerQuickSpawnItem_IEntitySource_int_int;
++		OnPlayer.QuickSpawnItem_IEntitySource_int_int += Player_QuickSpawnItem;
++		// 1.4.5 drop rules spawn items for players directly in the world instead of using Player.QuickSpawnItem()
++		// NOTE: the shorter DropItem() overloads end up in this one.  They are not hooked since the JIT can inline methods that small, which skips the hook
++		OnCommonCode.DropItem_Rectangle_IEntitySource_int_int_bool += CommonCode_DropItem;
+ 	}
+ 
+ 	public override void UnloadEdits()
+ 	{
+-		OnPlayer.QuickSpawnItem_IEntitySource_int_int -= OnPlayerQuickSpawnItem_IEntitySource_int_int;
++		OnPlayer.QuickSpawnItem_IEntitySource_int_int -= Player_QuickSpawnItem;
++		OnCommonCode.DropItem_Rectangle_IEntitySource_int_int_bool -= CommonCode_DropItem;
+ 	}
+ 
+-	private int OnPlayerQuickSpawnItem_IEntitySource_int_int(OnPlayer.orig_QuickSpawnItem_IEntitySource_int_int orig,
+-		Player self, IEntitySource source, int type, int stack)
++	private static void Player_QuickSpawnItem(OnPlayer.orig_QuickSpawnItem_IEntitySource_int_int orig, Player self, IEntitySource source, int type, int stack)
++	{
++		if (CraftingGUI.CatchDroppedItems)
++			CatchItem(new Item(type, stack));
++		else
++			orig(self, source, type, stack);
++	}
++
++	private static int CommonCode_DropItem(OnCommonCode.orig_DropItem_Rectangle_IEntitySource_int_int_bool orig, Rectangle rectangle, IEntitySource entitySource, int itemId, int stack, bool scattered)
+ 	{
+ 		if (!CraftingGUI.CatchDroppedItems)
+-			return orig(self, source, type, stack);
++			return orig(rectangle, entitySource, itemId, stack, scattered);
++
++		CatchItem(new Item(itemId, stack));
++		return Main.maxItems;  // Invalid index, since no item was spawned
++	}
++
++	private static void CatchItem(Item item)
++	{
++		if (item.IsAir)
++			return;
+ 
+-		Item item = new(type, stack);
+ 		CraftingGUI.DroppedItems ??= new();
+ 		CraftingGUI.DroppedItems.Add(item);
+-		return Main.maxItems; // return invalid value since this should never be used
+ 	}
+ }
+diff --git a/Edits/ItemCraftAchievementHijackILEdit.cs b/Edits/ItemCraftAchievementHijackILEdit.cs
+index 11857d8..b9bba2d 100644
+--- a/Edits/ItemCraftAchievementHijackILEdit.cs
++++ b/Edits/ItemCraftAchievementHijackILEdit.cs
+@@ -18,11 +18,11 @@ namespace MagicStorage.Edits {
+ 		private static void AchievementsHelper_NotifyItemCraft(MonoMod.Cil.ILContext il) => ILHelper.CommonPatchingWrapper(il, MagicStorageMod.Instance, false, HijackEventArgs);
+ 
+ 		private static bool HijackEventArgs(ILCursor c, ref string badReturnReason) {
+-			FieldInfo Item_netID = typeof(Item).GetField(nameof(Item.netID), BindingFlags.Public | BindingFlags.Instance);
++			FieldInfo Item_type = typeof(Item).GetField(nameof(Item.type), BindingFlags.Public | BindingFlags.Instance);
+ 			FieldInfo Item_stack = typeof(Item).GetField(nameof(Item.stack), BindingFlags.Public | BindingFlags.Instance);
+ 
+-			if (!c.TryGotoNext(MoveType.After, i => i.MatchLdfld(Item_netID))) {
+-				badReturnReason = "Could not find access to Item.netID";
++			if (!c.TryGotoNext(MoveType.After, i => i.MatchLdfld(Item_type))) {
++				badReturnReason = "Could not find access to Item.type";
+ 				return false;
+ 			}
+ 
+diff --git a/Edits/ItemSlotDetours.cs b/Edits/ItemSlotDetours.cs
+index 6d91381..b1d3a9f 100644
+--- a/Edits/ItemSlotDetours.cs
++++ b/Edits/ItemSlotDetours.cs
+@@ -11,9 +11,9 @@ namespace MagicStorage.Edits {
+ 		public override void LoadEdits()
+ 		{
+ 			OnItemSlot.MouseHover_ItemArray_int_int += ItemSlot_MouseHover_ItemArray_int_int;
+-			OnItemSlot.LeftClick_ItemArray_int_int += ItemSlot_LeftClick_ItemArray_int_int;
+-			OnItemSlot.RightClick_ItemArray_int_int += ItemSlot_RightClick_ItemArray_int_int;
+-			OnItemSlot.OverrideHover_ItemArray_int_int += ItemSlot_OverrideHover_ItemArray_int_int;
++			OnItemSlot.LeftClick += ItemSlot_LeftClick_ItemArray_int_int;
++			OnItemSlot.RightClick += ItemSlot_RightClick_ItemArray_int_int;
++			OnItemSlot.OverrideHover += ItemSlot_OverrideHover_ItemArray_int_int;
+ 			OnItemSlot.OverrideLeftClick += ItemSlot_OverrideLeftClick;
+ 		}
+ 
+@@ -22,17 +22,17 @@ namespace MagicStorage.Edits {
+ 				orig(inv, context, slot);
+ 		}
+ 
+-		private void ItemSlot_LeftClick_ItemArray_int_int(OnItemSlot.orig_LeftClick_ItemArray_int_int orig, Item[] inv, int context, int slot) {
++		private void ItemSlot_LeftClick_ItemArray_int_int(OnItemSlot.orig_LeftClick orig, Item[] inv, int context, int slot) {
+ 			if (!PreventActions())
+ 				orig(inv, context, slot);
+ 		}
+ 
+-		private void ItemSlot_RightClick_ItemArray_int_int(OnItemSlot.orig_RightClick_ItemArray_int_int orig, Item[] inv, int context, int slot) {
++		private void ItemSlot_RightClick_ItemArray_int_int(OnItemSlot.orig_RightClick orig, Item[] inv, int context, int slot) {
+ 			if (!PreventActions())
+ 				orig(inv, context, slot);
+ 		}
+ 
+-		private void ItemSlot_OverrideHover_ItemArray_int_int(OnItemSlot.orig_OverrideHover_ItemArray_int_int orig, Item[] inv, int context, int slot) {
++		private void ItemSlot_OverrideHover_ItemArray_int_int(OnItemSlot.orig_OverrideHover orig, Item[] inv, int context, int slot) {
+ 			if (!PreventActions())
+ 				orig(inv, context, slot);
+ 		}
+@@ -42,7 +42,7 @@ namespace MagicStorage.Edits {
+ 		}
+ 
+ 		public static bool PreventActions() {
+-			if (!Main.playerInventory || Main.ingameOptionsWindow || MagicUI.uiInterface?.CurrentState is null || !Main.hasFocus || MagicUI.blockItemSlotActionsDetour)
++			if (!Main.playerInventory || Main.ingameOptionsWindow || MagicUI.uiInterface?.CurrentState is null || !FocusHelper.AllowInputProcessing || MagicUI.blockItemSlotActionsDetour)
+ 				return false;
+ 
+ 			UIElement element = MagicUI.uiInterface.CurrentState.GetElementAt(new Vector2(Main.mouseX, Main.mouseY));
+@@ -65,9 +65,9 @@ namespace MagicStorage.Edits {
+ 		public override void UnloadEdits()
+ 		{
+ 			OnItemSlot.MouseHover_ItemArray_int_int -= ItemSlot_MouseHover_ItemArray_int_int;
+-			OnItemSlot.LeftClick_ItemArray_int_int -= ItemSlot_LeftClick_ItemArray_int_int;
+-			OnItemSlot.RightClick_ItemArray_int_int -= ItemSlot_RightClick_ItemArray_int_int;
+-			OnItemSlot.OverrideHover_ItemArray_int_int -= ItemSlot_OverrideHover_ItemArray_int_int;
++			OnItemSlot.LeftClick -= ItemSlot_LeftClick_ItemArray_int_int;
++			OnItemSlot.RightClick -= ItemSlot_RightClick_ItemArray_int_int;
++			OnItemSlot.OverrideHover -= ItemSlot_OverrideHover_ItemArray_int_int;
+ 			OnItemSlot.OverrideLeftClick -= ItemSlot_OverrideLeftClick;
+ 		}
+ 	}
+diff --git a/Edits/ItemToStorageCursorOverrideDetour.cs b/Edits/ItemToStorageCursorOverrideDetour.cs
+new file mode 100644
+index 0000000..79d4c3e
+--- /dev/null
++++ b/Edits/ItemToStorageCursorOverrideDetour.cs
+@@ -0,0 +1,42 @@
++using SerousCommonLib.API;
++using Terraria;
++using Terraria.UI;
++using OnItemSlot = Terraria.UI.On_ItemSlot;
++
++namespace MagicStorage.Edits {
++	// 1.4.5 moved the shift/ctrl click logic from ItemSlot.OverrideHover() to ItemSlot.GetAlternateClickAction(), so an IL edit is no longer needed
++	internal class ItemToStorageCursorOverrideDetour : Edit {
++		public override void LoadEdits() {
++			OnItemSlot.GetAlternateClickAction += ItemSlot_GetAlternateClickAction;
++		}
++
++		public override void UnloadEdits() {
++			OnItemSlot.GetAlternateClickAction -= ItemSlot_GetAlternateClickAction;
++		}
++
++		private static ItemSlot.AlternateClickAction? ItemSlot_GetAlternateClickAction(OnItemSlot.orig_GetAlternateClickAction orig, Item[] inv, int context, int slot) {
++			if (ShouldShowItemToChestIcon(inv[slot], context))
++				return ItemSlot.AlternateClickAction.TransferToChest;
++
++			return orig(inv, context, slot);
++		}
++
++		private static bool ShouldShowItemToChestIcon(Item item, int context) {
++			// Same slots as StoragePlayer.ShiftClickSlot()
++			if (context is not (ItemSlot.Context.InventoryItem or ItemSlot.Context.InventoryCoin or ItemSlot.Context.InventoryAmmo))
++				return false;
++
++			if (item.IsAir || item.favorited || !ItemSlot.ShiftInUse)
++				return false;
++
++			// Vanilla gives these priority over chests
++			if (ItemSlot.Options.DisableLeftShiftTrashCan && ItemSlot.ControlInUse)
++				return false;
++
++			if (Main.CreativeMenu.IsShowingResearchMenu() || Main.InReforgeMenu || Main.InGuideCraftMenu || Main.LocalPlayer.chest != -1)
++				return false;
++
++			return StoragePlayer.LocalPlayer.ViewingStorage().X >= 0;
++		}
++	}
++}
+diff --git a/Edits/QuickStackDetour.cs b/Edits/QuickStackDetour.cs
+new file mode 100644
+index 0000000..713b75a
+--- /dev/null
++++ b/Edits/QuickStackDetour.cs
+@@ -0,0 +1,111 @@
++using MagicStorage.Common.Systems;
++using MagicStorage.Components;
++using MonoMod.RuntimeDetour;
++using SerousCommonLib.API;
++using System.Collections.Generic;
++using System.Linq;
++using System.Reflection;
++using Terraria;
++using Terraria.GameContent;
++using Terraria.ID;
++using Terraria.ModLoader;
++
++namespace MagicStorage.Edits {
++	// 1.4.5 moved quick stacking to the QuickStacking class.
++	// Singleplayer and the server both use Transfer() to fill nearby chests, then give whatever is left back to the player.
++	// Magic Storage gets its turn right after the chests.
++	// NOTE: QuickStackToNearbyChests() is not hooked since the JIT can inline methods that small, which skips the hook.
++	internal class QuickStackDetour : Edit {
++		private static bool _quickStackingToBanks;
++
++		// SourceInventory is a private type, so the generated On_QuickStacking hooks cannot be used here
++		private delegate void orig_QuickStackToNearbyBanks(Player player);
++		private delegate void hook_QuickStackToNearbyBanks(orig_QuickStackToNearbyBanks orig, Player player);
++		private delegate void orig_Transfer(QuickStacking.SourceInventory source, List<PositionedChest> destinations, ref List<int> blockedChests, bool smartStack);
++		private delegate void hook_Transfer(orig_Transfer orig, QuickStacking.SourceInventory source, List<PositionedChest> destinations, ref List<int> blockedChests, bool smartStack);
++
++		private static Hook _banksHook, _transferHook;
++
++		public override void LoadEdits() {
++			const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
++
++			MethodInfo banks = typeof(QuickStacking).GetMethod(nameof(QuickStacking.QuickStackToNearbyBanks), flags);
++			MethodInfo transfer = typeof(QuickStacking).GetMethod(nameof(QuickStacking.Transfer), flags);
++
++			_banksHook = new Hook(banks, new hook_QuickStackToNearbyBanks(QuickStacking_QuickStackToNearbyBanks));
++			_transferHook = new Hook(transfer, new hook_Transfer(QuickStacking_Transfer));
++		}
++
++		public override void UnloadEdits() {
++			_banksHook?.Dispose();
++			_banksHook = null;
++			_transferHook?.Dispose();
++			_transferHook = null;
++		}
++
++		private static void QuickStacking_QuickStackToNearbyBanks(orig_QuickStackToNearbyBanks orig, Player player) {
++			// Transfer() is also used for the piggy bank and similar, which should not deposit into storage
++			_quickStackingToBanks = true;
++
++			try {
++				orig(player);
++			} finally {
++				_quickStackingToBanks = false;
++			}
++		}
++
++		private static void QuickStacking_Transfer(orig_Transfer orig, QuickStacking.SourceInventory source, List<PositionedChest> destinations, ref List<int> blockedChests, bool smartStack) {
++			orig(source, destinations, ref blockedChests, smartStack);
++
++			if (!_quickStackingToBanks && Main.netMode != NetmodeID.MultiplayerClient && source.numItems > 0)
++				TryStorageQuickStack(source.slots[0].Player, source);
++		}
++
++		private static void TryStorageQuickStack(Player player, QuickStacking.SourceInventory inventory) {
++			List<TEStorageCenter> centers = player.GetNearbyCenters().ToList();
++
++			// No centers nearby?  Bail immediately since nothing would happen anyway
++			if (centers.Count == 0)
++				return;
++
++			using var _ = SecuritySystem.CreateAccessContext(player.whoAmI);
++
++			for (int i = 0; i < inventory.numItems; i++) {
++				Item item = inventory.items[i];
++
++				if (item is null || item.IsAir || item.favorited || item.IsACoin)
++					continue;
++
++				TryItemTransfer(player, item, centers);
++
++				// A locked chest may have refused the item, but the storage system took all of it
++				if (item.IsAir)
++					inventory.transferBlocked[i] = false;
++			}
++		}
++
++		private static bool TryItemTransfer(Player player, Item item, IEnumerable<TEStorageCenter> centers) {
++			// NOTE: in 1.4.4, sounds aren't played from quick stacking due to the new particle system being used instead
++			bool playSound = false;
++			int type = item.type;
++			bool success = Netcode.TryQuickStackItemIntoNearbyStorageSystems(player.Center, centers, item, ref playSound);
++
++			if (success) {
++				if (Main.netMode == NetmodeID.SinglePlayer) {
++					// Refresh the UI since the item was quick stacked
++					if (MagicUI.uiInterface.CurrentState is not null)
++						MagicUI.SetNextCollectionsToRefresh(type);
++				} else if (Main.netMode == NetmodeID.Server) {
++					// Inform the client of the quick stack result so that their UI can be refreshed
++					ModPacket packet = MagicStorageMod.Instance.GetPacket();
++					packet.Write((byte)MessageType.ServerQuickStackToStorageResult);
++					packet.Write(playSound);
++					packet.Write(type);
++					packet.Send(toClient: player.whoAmI);
++				}
++			}
++
++			return success;
++		}
++	}
++}
+diff --git a/Edits/RecipeCheckingILEdit.cs b/Edits/RecipeCheckingILEdit.cs
+index 586f41a..5de794b 100644
+--- a/Edits/RecipeCheckingILEdit.cs
++++ b/Edits/RecipeCheckingILEdit.cs
+@@ -88,7 +88,7 @@ namespace MagicStorage.Edits {
+ 
+ 		private static void PrepareRecipeInfo(Recipe recipe, out string result, out string tile) {
+ 			result = recipe.createItem.IsAir ? "<result not set>" : $"{Lang.GetItemNameValue(recipe.createItem.type)} ({recipe.createItem.stack})";
+-			tile = recipe.requiredTile.Count == 0 ? "hand" : string.Join(", ", recipe.requiredTile.Select(t => TileID.Search.TryGetName(t, out string s) ? s : "<unknown>"));
++			tile = recipe.requiredTile < 0 ? "hand" : TileID.Search.TryGetName(recipe.requiredTile, out string s) ? s : "<unknown>";
+ 		}
+ 	}
+ }
+\ No newline at end of file
+diff --git a/Items/BaseStorageCore.cs b/Items/BaseStorageCore.cs
+index f8f5833..a821658 100644
+--- a/Items/BaseStorageCore.cs
++++ b/Items/BaseStorageCore.cs
+@@ -1,4 +1,4 @@
+-﻿using Ionic.Zlib;
++﻿using System.IO.Compression;
+ using MagicStorage.Common.IO;
+ using MagicStorage.Common.Systems;
+ using MagicStorage.Components;
+@@ -131,7 +131,7 @@ namespace MagicStorage.Items {
+ 			//	}
+ 			}
+ 
+-			byte[] data = NetCompression.Compress(ms.ToArray(), CompressionLevel.BestCompression);
++			byte[] data = NetCompression.Compress(ms.ToArray(), CompressionLevel.SmallestSize);
+ 
+ 			SetUnitData(data, unit.items.Count);
+ 		}
+@@ -148,7 +148,7 @@ namespace MagicStorage.Items {
+ 			if (_unitData is not { Length: >0 })
+ 				return Array.Empty<Item>();
+ 
+-			using MemoryStream ms = new(NetCompression.Decompress(_unitData, CompressionLevel.BestCompression));
++			using MemoryStream ms = new(NetCompression.Decompress(_unitData, CompressionLevel.SmallestSize));
+ 			using BinaryReader reader = new(ms);
+ 
+ 		//	using (FlagSwitch.ToggleTrue(ref ValueReader.LogReads)) {
+diff --git a/Items/Components/StorageComponent.cs b/Items/Components/StorageComponent.cs
+index 34991f8..53289bf 100644
+--- a/Items/Components/StorageComponent.cs
++++ b/Items/Components/StorageComponent.cs
+@@ -31,8 +31,8 @@ namespace MagicStorage.Items
+ 		public override void AddRecipes()
+ 		{
+ 			Recipe recipe = CreateRecipe();
+-			recipe.AddRecipeGroup(RecipeGroupID.Wood, 10);
+-			recipe.AddRecipeGroup(RecipeGroupID.IronBar, 2);
++			recipe.AddRecipeGroup(RecipeGroups.Wood, 10);
++			recipe.AddRecipeGroup(RecipeGroups.IronBar, 2);
+ 			recipe.AddTile(TileID.WorkBenches);
+ 			recipe.Register();
+ 		}
+diff --git a/Items/Components/StorageConnector.cs b/Items/Components/StorageConnector.cs
+index 92d2aa6..8e95602 100644
+--- a/Items/Components/StorageConnector.cs
++++ b/Items/Components/StorageConnector.cs
+@@ -31,8 +31,8 @@ namespace MagicStorage.Items
+ 		public override void AddRecipes()
+ 		{
+ 			Recipe recipe = CreateRecipe(16);
+-			recipe.AddRecipeGroup(RecipeGroupID.Wood, 16);
+-			recipe.AddRecipeGroup(RecipeGroupID.IronBar);
++			recipe.AddRecipeGroup(RecipeGroups.Wood, 16);
++			recipe.AddRecipeGroup(RecipeGroups.IronBar);
+ 			recipe.AddTile(TileID.WorkBenches);
+ 			recipe.Register();
+ 		}
+diff --git a/Items/Crafting/BiomeGlobe.cs b/Items/Crafting/BiomeGlobe.cs
+index a322bcf..0dd92ca 100644
+--- a/Items/Crafting/BiomeGlobe.cs
++++ b/Items/Crafting/BiomeGlobe.cs
+@@ -50,10 +50,10 @@ namespace MagicStorage.Items
+ 		public override bool CanUseItem(Player player)
+ 			=> player.ownedProjectileCounts[Item.shoot] < 1;
+ 
+-		public override bool PreDrawInWorld(SpriteBatch spriteBatch, Color lightColor, Color alphaColor, ref float rotation, ref float scale, int whoAmI){
++		public override bool PreDrawInWorld(WorldItem item, SpriteBatch spriteBatch, Color lightColor, Color alphaColor, ref float rotation, ref float scale, int whoAmI){
+ 			Texture2D texture = TextureAssets.Projectile[ModContent.ProjectileType<BiomeGlobeThrown>()].Value;
+ 
+-			spriteBatch.Draw(texture, Item.Center - Main.screenPosition, null, lightColor, rotation, texture.Size() / 2f, scale, SpriteEffects.None, 0);
++			spriteBatch.Draw(texture, item.Center - Main.screenPosition, null, lightColor, rotation, texture.Size() / 2f, scale, SpriteEffects.None, 0);
+ 
+ 			return false;
+ 		}
+@@ -96,10 +96,10 @@ namespace MagicStorage.Items
+ 						{
+ 							SoundEngine.PlaySound(SoundID.Grab);
+ 							player.inventory[k].stack++;
+-							sItem.SetDefaults();
++							sItem.SetDefaults(0);
+ 
+ 							if (player.selectedItem == 58)
+-								Main.mouseItem.SetDefaults();
++								Main.mouseItem.SetDefaults(0);
+ 						}
+ 					}
+ 				}
+diff --git a/Items/Materials/RadiantJewel.cs b/Items/Materials/RadiantJewel.cs
+index e79554f..b66b93d 100644
+--- a/Items/Materials/RadiantJewel.cs
++++ b/Items/Materials/RadiantJewel.cs
+@@ -29,9 +29,9 @@ namespace MagicStorage.Items
+ 
+ 		public override Color? GetAlpha(Color lightColor) => Color.White;
+ 
+-		public override void PostUpdate()
++		public override void PostUpdate(WorldItem item)
+ 		{
+-			Lighting.AddLight(Item.position, 1f, 1f, 1f);
++			Lighting.AddLight(item.position, 1f, 1f, 1f);
+ 		}
+ 	}
+ }
+diff --git a/Items/Tools/PortableAccess.cs b/Items/Tools/PortableAccess.cs
+index 60a25a0..d79b808 100644
+--- a/Items/Tools/PortableAccess.cs
++++ b/Items/Tools/PortableAccess.cs
+@@ -168,7 +168,7 @@ namespace MagicStorage.Items
+ 			if (!canOpen)
+ 			{
+ 				modPlayer.CloseStorage();
+-				Recipe.FindRecipes();
++				Recipe.UpdateRecipeList();
+ 				modPlayer.portableAccessRangePlayerToPylons = 0;
+ 				modPlayer.portableAccessRangePylonsToStorage = 0;
+ 			}
+@@ -176,7 +176,7 @@ namespace MagicStorage.Items
+ 			{
+ 				modPlayer.CloseStorage();
+ 				SoundEngine.PlaySound(SoundID.MenuClose);
+-				Recipe.FindRecipes();
++				Recipe.UpdateRecipeList();
+ 			}
+ 			else
+ 			{
+@@ -189,12 +189,12 @@ namespace MagicStorage.Items
+ 				modPlayer.timeSinceOpen = 0;
+ 				modPlayer.wirelessLatency = StoragePlayer.MaxLatency;
+ 				Main.playerInventory = true;
+-				Main.recBigList = false;
++				Main.PipsUseGrid = false;
+ 				Main.CreativeMenu.CloseMenu();
+ 				if (TileEntity.ByPosition.TryGetValue(toOpen, out TileEntity te) && te is TEStorageComponent)
+ 					player.tileEntityAnchor.Set(te.ID, toOpen.X, toOpen.Y);
+ 				SoundEngine.PlaySound(hadChestOpen || hadOtherOpen ? SoundID.MenuTick : SoundID.MenuOpen);
+-				Recipe.FindRecipes();
++				Recipe.UpdateRecipeList();
+ 			}
+ 		}
+ 
+diff --git a/Items/Tools/PortableAccessPreHM.cs b/Items/Tools/PortableAccessPreHM.cs
+index 2295a03..96c6514 100644
+--- a/Items/Tools/PortableAccessPreHM.cs
++++ b/Items/Tools/PortableAccessPreHM.cs
+@@ -23,8 +23,8 @@ namespace MagicStorage.Items {
+ 		public override void AddRecipes() {
+ 			CreateRecipe()
+ 				.AddIngredient<Locator>()
+-				.AddRecipeGroup(RecipeGroupID.Wood, 20)
+-				.AddRecipeGroup(RecipeGroupID.IronBar, 15)
++				.AddRecipeGroup(RecipeGroups.Wood, 20)
++				.AddRecipeGroup(RecipeGroups.IronBar, 15)
+ 				.AddRecipeGroup("MagicStorage:AnyDemoniteBar", 10)
+ 				.AddRecipeGroup("MagicStorage:AnyDiamond", 3)
+ 				.AddIngredient(ItemID.Ruby, 3)
+diff --git a/Items/Tools/PortableCraftingAccessPreHM.cs b/Items/Tools/PortableCraftingAccessPreHM.cs
+index 3f83c44..1659b06 100644
+--- a/Items/Tools/PortableCraftingAccessPreHM.cs
++++ b/Items/Tools/PortableCraftingAccessPreHM.cs
+@@ -23,8 +23,8 @@ namespace MagicStorage.Items {
+ 		public override void AddRecipes() {
+ 			CreateRecipe()
+ 				.AddIngredient<Locator>()
+-				.AddRecipeGroup(RecipeGroupID.Wood, 20)
+-				.AddRecipeGroup(RecipeGroupID.IronBar, 15)
++				.AddRecipeGroup(RecipeGroups.Wood, 20)
++				.AddRecipeGroup(RecipeGroups.IronBar, 15)
+ 				.AddRecipeGroup("MagicStorage:AnyDemoniteBar", 10)
+ 				.AddRecipeGroup("MagicStorage:AnyDiamond", 3)
+ 				.AddIngredient(ItemID.Sapphire, 3)
+diff --git a/Items/Tools/StorageExtractor.cs b/Items/Tools/StorageExtractor.cs
+index db95cb7..6e7bedb 100644
+--- a/Items/Tools/StorageExtractor.cs
++++ b/Items/Tools/StorageExtractor.cs
+@@ -51,7 +51,7 @@ namespace MagicStorage.Items {
+ 				.AddIngredient(ItemID.Wrench)
+ 				.AddIngredient<StorageComponent>()
+ 				.AddIngredient(ItemID.Wire, 10)
+-				.AddRecipeGroup(RecipeGroupID.IronBar, 5)
++				.AddRecipeGroup(RecipeGroups.IronBar, 5)
+ 				.AddTile(TileID.Anvils)
+ 				.Register();
+ 		}
+diff --git a/Items/Tools/StorageSecurity.cs b/Items/Tools/StorageSecurity.cs
+index 0acf16f..d85d145 100644
+--- a/Items/Tools/StorageSecurity.cs
++++ b/Items/Tools/StorageSecurity.cs
+@@ -52,7 +52,7 @@ namespace MagicStorage.Items {
+ 			CreateRecipe()
+ 				.AddIngredient(ItemID.GoldenKey, 3)
+ 				.AddIngredient(ItemID.Wire, 25)
+-				.AddRecipeGroup(RecipeGroupID.IronBar, 5)
++				.AddRecipeGroup(RecipeGroups.IronBar, 5)
+ 				.AddIngredient<StorageComponent>()
+ 				.AddIngredient(ItemID.Amber, 6)
+ 				.AddTile(TileID.Anvils)
+diff --git a/MagicStorageMod.cs b/MagicStorageMod.cs
+index d4b3d23..220f476 100644
+--- a/MagicStorageMod.cs
++++ b/MagicStorageMod.cs
+@@ -9,6 +9,7 @@ using MagicStorage.NPCs;
+ using MagicStorage.Stations;
+ using SerousCommonLib.API;
+ using SerousCommonLib.API.Helpers;
++using SerousCommonLib.API.ModCall;
+ using System;
+ using System.IO;
+ using Terraria;
+diff --git a/NPCs/Golem.cs b/NPCs/Golem.cs
+index 54a0684..684d170 100644
+--- a/NPCs/Golem.cs
++++ b/NPCs/Golem.cs
+@@ -177,18 +177,42 @@ namespace MagicStorage.NPCs {
+ 			return chat;
+ 		}
+ 
+-		public override void SetChatButtons(ref string button, ref string button2) {
++		public override void RegisterChatButtons(NPCInteractionList interactions) {
++			interactions.InsertBefore(new HelpButton(first: true), NPCInteractionDatabase.CloseButton);
++			interactions.InsertBefore(new HelpButton(first: false), NPCInteractionDatabase.CloseButton);
++		}
++
++		private class HelpButton : NPCInteraction {
++			private readonly bool _first;
++
++			public HelpButton(bool first) {
++				_first = first;
++			}
++
++			public override bool Condition() => TalkNPC?.ModNPC is Golem && !string.IsNullOrEmpty(GetText());
++
++			public override string GetText() => TalkNPC?.ModNPC is Golem golem ? golem.GetHelpButtonText(_first) : "";
++
++			public override void Interact() {
++				if (TalkNPC?.ModNPC is Golem golem)
++					golem.OnHelpButtonClicked(_first);
++			}
++		}
++
++		private string GetHelpButtonText(bool firstButton) {
+ 			// Ensure that the current option isn't an unavailable one
+ 			if (helpOption > 0)
+ 				SkipOverUnavailableTips(forwards: false, ref helpOption);
+ 
+-			button = helpOption == 0
+-				? Language.GetTextValue("LegacyInterface.51")
+-				: SkipBackwards(helpOption - 1, out int prevOption) && prevOption > 0
+-					? Language.GetTextValue("Mods.MagicStorage.Dialogue.ChatOptions.Golem.PrevHelp")
+-					: "";
++			if (firstButton) {
++				return helpOption == 0
++					? Language.GetTextValue("LegacyInterface.51")
++					: SkipBackwards(helpOption - 1, out int prevOption) && prevOption > 0
++						? Language.GetTextValue("Mods.MagicStorage.Dialogue.ChatOptions.Golem.PrevHelp")
++						: "";
++			}
+ 
+-			button2 = helpOption > 0 && SkipForwards(helpOption + 1, out int nextOption) && nextOption > 0
++			return helpOption > 0 && SkipForwards(helpOption + 1, out int nextOption) && nextOption > 0
+ 				? Language.GetTextValue("Mods.MagicStorage.Dialogue.ChatOptions.Golem.NextHelp")
+ 				: "";
+ 		}
+@@ -314,7 +338,7 @@ namespace MagicStorage.NPCs {
+ 
+ 		public int GetSelectedHelp() => helpOption > 0 && helpOption <= HelpOptionID.Count ? helpOptionsByIndex[helpOption - 1] : 0;
+ 
+-		public override void OnChatButtonClicked(bool firstButton, ref string shopName) {
++		private void OnHelpButtonClicked(bool firstButton) {
+ 			var player = Main.LocalPlayer.GetModPlayer<StoragePlayer>();
+ 
+ 			ref int savedTip = ref player.automatonHelpTip;
+diff --git a/NetHelper.cs b/NetHelper.cs
+index 9ef0901..7a83aa0 100644
+--- a/NetHelper.cs
++++ b/NetHelper.cs
+@@ -595,7 +595,7 @@ cleanupContext:
+ 				//Still need to read the data
+ 				_ = reader.ReadPoint16();
+ 				// TODO does TileEntity need to be read?
+-				//_ = TileEntity.Read(reader, true);
++				//_ = TileEntity.Read(reader, Main.curRelease, networkSend: true);
+ 
+ 				Report(true, MessageType.ClientSendDeactivate + " packet received by client " + Main.myPlayer);
+ 			}
+@@ -621,7 +621,7 @@ cleanupContext:
+ 			if (Main.netMode == NetmodeID.Server)
+ 			{
+ 				Point16 position = new(reader.ReadInt16(), reader.ReadInt16());
+-				TileEntity ent = TileEntity.Read(reader, true);
++				TileEntity ent = TileEntity.Read(reader, Main.curRelease, networkSend: true);
+ 				ent.Position = position;
+ 				TileEntity.ByID[ent.ID] = ent;
+ 				TileEntity.ByPosition[position] = ent;
+@@ -640,7 +640,7 @@ cleanupContext:
+ 				//Still need to read the data
+ 				_ = reader.ReadPoint16();
+ 				// TODO does TileEntity need to be read?
+-				//_ = TileEntity.Read(reader, true);
++				//_ = TileEntity.Read(reader, Main.curRelease, networkSend: true);
+ 
+ 				Report(true, MessageType.ClientSendTEUpdate + " packet received by client " + Main.myPlayer);
+ 			}
+@@ -875,7 +875,7 @@ cleanupContext:
+ 				Item item  = ItemIO.Receive(reader, true, true);
+ 				var  heart = StoragePlayer.LocalPlayer.GetStorageHeart();
+ 
+-				player.QuickSpawnItem(new EntitySource_TileEntity(heart), item, item.stack);
++				player.QuickSpawnItem(new EntitySource_TileEntity(heart), item);
+ 			}
+ 
+ 			Report(true, MessageType.CraftResult + " packet received by client " + Main.myPlayer);
+@@ -909,7 +909,7 @@ cleanupContext:
+ 
+ 		public static void ClientReciveStorageSync(BinaryReader reader)
+ 		{
+-			TileEntity.Read(reader, true);
++			TileEntity.Read(reader, Main.curRelease, networkSend: true);
+ 		}
+ 
+ 		public static void ClientRequestForceCraftingGUIRefresh() {
+diff --git a/Sorting/DefaultSorting.cs b/Sorting/DefaultSorting.cs
+index 03cb3fe..19f32b7 100644
+--- a/Sorting/DefaultSorting.cs
++++ b/Sorting/DefaultSorting.cs
+@@ -168,7 +168,7 @@ namespace MagicStorage.Sorting
+ 
+ 		private static bool BuffPotion(Item item) => item.consumable && item.buffType > 0;
+ 
+-		public static bool BossSpawn(Item item) => ItemID.Sets.SortingPriorityBossSpawns[item.type] >= 0;
++		public static bool BossSpawn(Item item) => ItemID.Sets.SortingPriorityMiscImportants[item.type] >= 0;
+ 
+ 		private static bool Painting(Item item) => ItemID.Sets.SortingPriorityPainting[item.type] >= 0 || item.paint > 0;
+ 
+@@ -272,7 +272,7 @@ namespace MagicStorage.Sorting
+ 		}
+ 
+ 		private static int CompareBossSpawn(Item item1, Item item2) =>
+-			ItemID.Sets.SortingPriorityBossSpawns[item2.type].CompareTo(ItemID.Sets.SortingPriorityBossSpawns[item1.type]);
++			ItemID.Sets.SortingPriorityMiscImportants[item2.type].CompareTo(ItemID.Sets.SortingPriorityMiscImportants[item1.type]);
+ 
+ 		private static int ComparePainting(Item item1, Item item2)
+ 		{
+diff --git a/Sorting/ItemSorter.cs b/Sorting/ItemSorter.cs
+index 7c67e90..f665ae2 100644
+--- a/Sorting/ItemSorter.cs
++++ b/Sorting/ItemSorter.cs
+@@ -1,3 +1,4 @@
++using Microsoft.Xna.Framework;
+ using System;
+ using System.Collections.Generic;
+ using System.Linq;
+@@ -331,7 +332,6 @@ namespace MagicStorage.Sorting
+ 		private static IEnumerable<string> GetItemTooltipLines(Item item) {
+ 			Item hoverItem = item;
+ 			int yoyoLogo = -1;
+-			int researchLine = -1;
+ 			int rare = hoverItem.rare;
+ 			float knockBack = hoverItem.knockBack;
+ 			float num = 1f;
+@@ -350,15 +350,10 @@ namespace MagicStorage.Sorting
+ 			long num2 = 30;
+ 			int numLines = 1;
+ 			string[] array = new string[num2];
+-			bool[] array2 = new bool[num2];
+-			bool[] array3 = new bool[num2];
+-			for (int i = 0; i < num2; i++) {
+-				array2[i] = false;
+-				array3[i] = false;
+-			}
++			Color[] lineColors = new Color[num2];
+ 			string[] tooltipNames = new string[num2];
+ 
+-			Main.MouseText_DrawItemTooltip_GetLinesInfo(item, ref yoyoLogo, ref researchLine, knockBack, ref numLines, array, array2, array3, tooltipNames, out _);
++			Main.MouseText_DrawItemTooltip_GetLinesInfo(item, ref yoyoLogo, knockBack, ref numLines, array, lineColors, tooltipNames, out int prefixLineIndex);
+ 
+ 			// Fix a bug where item knockback grows to infinity
+ 			hoverItem.knockBack = knockBack;
+@@ -436,7 +431,7 @@ namespace MagicStorage.Sorting
+ 				}
+ 			}
+ 
+-			List<TooltipLine> lines = ItemLoader.ModifyTooltips(item, ref numLines, tooltipNames, ref array, ref array2, ref array3, ref yoyoLogo, out _, 0);
++			List<TooltipLine> lines = ItemLoader.ModifyTooltips(item, ref numLines, tooltipNames, ref array, ref lineColors, ref yoyoLogo, prefixLineIndex);
+ 
+ 			return lines.Select(line => line.Text);
+ 		}
+diff --git a/Stations/CombinedStations1Tile.cs b/Stations/CombinedStations1Tile.cs
+index 78e8dcc..27f3aed 100644
+--- a/Stations/CombinedStations1Tile.cs
++++ b/Stations/CombinedStations1Tile.cs
+@@ -26,7 +26,7 @@ namespace MagicStorage.Stations
+ 
+ 		public override void SafeSetStaticDefaults()
+ 		{
+-			TileID.Sets.CountsAsWaterSource[Type] = true;
++			TileID.Sets.CountsAsLiquidForCrafting[Type][LiquidID.Water] = true;
+ 		}
+ 
+ 		public override void GetTileDimensions(out int width, out int height)
+diff --git a/Stations/CombinedStations2Tile.cs b/Stations/CombinedStations2Tile.cs
+index ecb4b28..de2193c 100644
+--- a/Stations/CombinedStations2Tile.cs
++++ b/Stations/CombinedStations2Tile.cs
+@@ -38,7 +38,7 @@ namespace MagicStorage.Stations
+ 
+ 		public override void SafeSetStaticDefaults()
+ 		{
+-			TileID.Sets.CountsAsWaterSource[Type] = true;
++			TileID.Sets.CountsAsLiquidForCrafting[Type][LiquidID.Water] = true;
+ 		}
+ 
+ 		public override void GetTileDimensions(out int width, out int height)
+diff --git a/Stations/CombinedStations3Tile.cs b/Stations/CombinedStations3Tile.cs
+index 1fb30c1..135de5d 100644
+--- a/Stations/CombinedStations3Tile.cs
++++ b/Stations/CombinedStations3Tile.cs
+@@ -47,7 +47,7 @@ namespace MagicStorage.Stations
+ 
+ 		public override void SafeSetStaticDefaults()
+ 		{
+-			TileID.Sets.CountsAsWaterSource[Type] = true;
++			TileID.Sets.CountsAsLiquidForCrafting[Type][LiquidID.Water] = true;
+ 		}
+ 
+ 		public override void GetTileDimensions(out int width, out int height)
+diff --git a/Stations/CombinedStations4Tile.cs b/Stations/CombinedStations4Tile.cs
+index cd77fa5..2eb1411 100644
+--- a/Stations/CombinedStations4Tile.cs
++++ b/Stations/CombinedStations4Tile.cs
+@@ -94,9 +94,9 @@ namespace MagicStorage.Stations
+ 
+ 		public override void SafeSetStaticDefaults()
+ 		{
+-			TileID.Sets.CountsAsWaterSource[Type] = true;
+-			TileID.Sets.CountsAsLavaSource[Type] = true;
+-			TileID.Sets.CountsAsHoneySource[Type] = true;
++			TileID.Sets.CountsAsLiquidForCrafting[Type][LiquidID.Water] = true;
++			TileID.Sets.CountsAsLiquidForCrafting[Type][LiquidID.Lava] = true;
++			TileID.Sets.CountsAsLiquidForCrafting[Type][LiquidID.Honey] = true;
+ 		}
+ 
+ 		public override void GetTileDimensions(out int width, out int height)
+diff --git a/Stations/CombinedStationsTile.cs b/Stations/CombinedStationsTile.cs
+index b711866..be82b01 100644
+--- a/Stations/CombinedStationsTile.cs
++++ b/Stations/CombinedStationsTile.cs
+@@ -37,7 +37,8 @@ namespace MagicStorage.Stations
+ 			TileObjectData.newTile.CoordinateHeights = CreateArrayFromLength(height);
+ 			TileObjectData.addTile(Type);
+ 
+-			AdjTiles = GetAdjTiles();
++			// 1.4.5 resolves AdjTiles recursively, so a tile that counts as itself causes a stack overflow
++			AdjTiles = System.Array.FindAll(GetAdjTiles(), t => t != Type);
+ 
+ 			AddMapEntry(MapColor, CreateMapEntryName());
+ 		}
+diff --git a/Stations/EvilAltarTile.cs b/Stations/EvilAltarTile.cs
+index 596584e..128162b 100644
+--- a/Stations/EvilAltarTile.cs
++++ b/Stations/EvilAltarTile.cs
+@@ -24,7 +24,7 @@ namespace MagicStorage.Stations
+ 			TileObjectData.newTile.CoordinateHeights = new[] { 16, 16 };
+ 			TileObjectData.addTile(Type);
+ 
+-			AdjTiles = new int[] { Type, TileID.DemonAltar };
++			AdjTiles = new int[] { TileID.DemonAltar };
+ 
+ 			AddMapEntry(Color.MediumPurple, CreateMapEntryName());
+ 		}
+diff --git a/StoragePlayer.cs b/StoragePlayer.cs
+index ef6f0fd..c3522d0 100644
+--- a/StoragePlayer.cs
++++ b/StoragePlayer.cs
+@@ -133,7 +133,7 @@ namespace MagicStorage
+ 			if (storageAccess.X >= 0 && storageAccess.Y >= 0 && (Player.chest != -1 || !Main.playerInventory || Player.sign > -1 || Player.talkNPC > -1))
+ 			{
+ 				CloseStorage();
+-				Recipe.FindRecipes();
++				Recipe.UpdateRecipeList();
+ 			}
+ 			else if (storageAccess.X >= 0 && storageAccess.Y >= 0)
+ 			{
+@@ -149,13 +149,13 @@ namespace MagicStorage
+ 				{
+ 					SoundEngine.PlaySound(SoundID.MenuClose);
+ 					CloseStorage();
+-					Recipe.FindRecipes();
++					Recipe.UpdateRecipeList();
+ 				}
+ 				else if (modTile is not StorageAccess || (remoteAccess && remoteCrafting && modTile is not CraftingAccess) || (remoteAccess && !Items.PortableAccess.PlayerCanBeRemotelyConnectedToStorage(Player, storageAccess)))
+ 				{
+ 					SoundEngine.PlaySound(SoundID.MenuClose);
+ 					CloseStorage();
+-					Recipe.FindRecipes();
++					Recipe.UpdateRecipeList();
+ 				}
+ 			}
+ 		}
+@@ -282,7 +282,7 @@ namespace MagicStorage
+ 			if (item.IsAir)
+ 				return;
+ 
+-			item = player.GetItem(Main.myPlayer, item, GetItemSettings.InventoryEntityToPlayerInventorySettings);
++			item = player.GetItem(item, GetItemSettings.QuickTransferFromSlot);
+ 			if (item.IsAir)
+ 				return;
+ 
+@@ -300,7 +300,7 @@ namespace MagicStorage
+ 				return;
+ 			}
+ 
+-			player.QuickSpawnItem(source, item, item.stack);
++			player.QuickSpawnItem(source, item);
+ 		}
+ 
+ 		public override bool ShiftClickSlot(Item[] inventory, int context, int slot)
+diff --git a/TagHandlers/RecipeGroupTagHandler.cs b/TagHandlers/RecipeGroupTagHandler.cs
+index 1f95f7a..19addc2 100644
+--- a/TagHandlers/RecipeGroupTagHandler.cs
++++ b/TagHandlers/RecipeGroupTagHandler.cs
+@@ -57,7 +57,6 @@ namespace MagicStorage.TagHandlers {
+ 				return true;
+ 			}
+ 
+-			public override float GetStringLength(DynamicSpriteFont font) => 32f * Scale * 0.65f;
+ 		}
+ 
+ 		public Mod Mod { get; private set; } = null;
+@@ -80,8 +79,8 @@ namespace MagicStorage.TagHandlers {
+ 			Item item = new();
+ 
+ 			RecipeGroup group = null;
+-			if (RecipeGroup.recipeGroupIDs.TryGetValue(text, out int id) && RecipeGroup.recipeGroups.TryGetValue(id, out group))
+-				item.netDefaults(group.IconicItemId);
++			if (Utility.TryGetRecipeGroup(text, out group))
++				item.netDefaults(group.GetPlaceholderItemType());
+ 
+ 			if (item.type <= ItemID.None)
+ 				return new TextSnippet(text);
+diff --git a/UI/GUIs/CraftingGUI.Crafting.cs b/UI/GUIs/CraftingGUI.Crafting.cs
+index fad6210..2bc0416 100644
+--- a/UI/GUIs/CraftingGUI.Crafting.cs
++++ b/UI/GUIs/CraftingGUI.Crafting.cs
+@@ -41,7 +41,10 @@ namespace MagicStorage {
+ 
+ 			public static HijackArgs? Args { get; private set; }
+ 
+-			public static void Invoke(Recipe recipe) => AchievementsHelper.NotifyItemCraft(recipe);
++			// Called through a delegate since the JIT can inline methods this small, which would skip ItemCraftAchievementHijackILEdit
++			private static readonly Action<Recipe> _notifyItemCraft = AchievementsHelper.NotifyItemCraft;
++
++			public static void Invoke(Recipe recipe) => _notifyItemCraft(recipe);
+ 
+ 			public static void Invoke(Recipe recipe, HijackArgs args) {
+ 				Args = args;
+@@ -49,7 +52,7 @@ namespace MagicStorage {
+ 				Args = null;
+ 			}
+ 
+-			public static void Invoke(Recipe recipe, Item item) => Invoke(recipe, new HijackArgs(item.netID, item.stack));
++			public static void Invoke(Recipe recipe, Item item) => Invoke(recipe, new HijackArgs(item.type, item.stack));
+ 		}
+ 
+ 		/// <summary>
+@@ -111,7 +114,7 @@ namespace MagicStorage {
+ 
+ 				using (SecuritySystem.CreateAccessContext()) {
+ 					foreach (Item item in HandleCraftWithdrawAndDeposit(heart, context.toWithdraw, context.results))
+-						Main.LocalPlayer.QuickSpawnItem(new EntitySource_TileEntity(heart), item, item.stack);
++						Main.LocalPlayer.QuickSpawnItem(new EntitySource_TileEntity(heart), item);
+ 				}
+ 
+ 				MagicUI.SetRefresh();
+diff --git a/UI/GUIs/CraftingGUI.IsAvailable.cs b/UI/GUIs/CraftingGUI.IsAvailable.cs
+index e84194e..b542a39 100644
+--- a/UI/GUIs/CraftingGUI.IsAvailable.cs
++++ b/UI/GUIs/CraftingGUI.IsAvailable.cs
+@@ -66,7 +66,7 @@ namespace MagicStorage {
+ 			if (recipe is null)
+ 				return false;
+ 
+-			if (recipe.requiredTile.Any(tile => !adjTiles[tile]))
++			if (recipe.GetRequiredTiles().Any(tile => !adjTiles[tile]))
+ 				return false;
+ 
+ 			ThreadState threadState = currentlyThreading && MagicUI.activeThread.state is ThreadState state ? state : null;
+diff --git a/UI/GUIs/CraftingGUI.ItemSlotMethods.cs b/UI/GUIs/CraftingGUI.ItemSlotMethods.cs
+index 62739c2..7b96de8 100644
+--- a/UI/GUIs/CraftingGUI.ItemSlotMethods.cs
++++ b/UI/GUIs/CraftingGUI.ItemSlotMethods.cs
+@@ -29,15 +29,15 @@ namespace MagicStorage {
+ 				return new Item();
+ 
+ 			Item item = selectedRecipe.requiredItem[slot].Clone();
+-			if (selectedRecipe.HasRecipeGroup(RecipeGroupID.Wood) && item.type == ItemID.Wood)
++			if (selectedRecipe.HasRecipeGroup(RecipeGroups.Wood) && item.type == ItemID.Wood)
+ 				item.SetNameOverride(Language.GetText("LegacyMisc.37").Value + " " + Lang.GetItemNameValue(ItemID.Wood));
+-			if (selectedRecipe.HasRecipeGroup(RecipeGroupID.Sand) && item.type == ItemID.SandBlock)
++			if (selectedRecipe.HasRecipeGroup(RecipeGroups.Sand) && item.type == ItemID.SandBlock)
+ 				item.SetNameOverride(Language.GetText("LegacyMisc.37").Value + " " + Lang.GetItemNameValue(ItemID.SandBlock));
+-			if (selectedRecipe.HasRecipeGroup(RecipeGroupID.IronBar) && item.type == ItemID.IronBar)
++			if (selectedRecipe.HasRecipeGroup(RecipeGroups.IronBar) && item.type == ItemID.IronBar)
+ 				item.SetNameOverride(Language.GetText("LegacyMisc.37").Value + " " + Lang.GetItemNameValue(ItemID.IronBar));
+-			if (selectedRecipe.HasRecipeGroup(RecipeGroupID.Fragment) && item.type == ItemID.FragmentSolar)
++			if (selectedRecipe.HasRecipeGroup(RecipeGroups.Fragment) && item.type == ItemID.FragmentSolar)
+ 				item.SetNameOverride(Language.GetText("LegacyMisc.37").Value + " " + Language.GetText("LegacyMisc.51").Value);
+-			if (selectedRecipe.HasRecipeGroup(RecipeGroupID.PressurePlate) && item.type == ItemID.GrayPressurePlate)
++			if (selectedRecipe.HasRecipeGroup(RecipeGroups.PressurePlate) && item.type == ItemID.GrayPressurePlate)
+ 				item.SetNameOverride(Language.GetText("LegacyMisc.37").Value + " " + Language.GetText("LegacyMisc.38").Value);
+ 			if (ProcessGroupsForText(selectedRecipe, item.type, out string nameOverride))
+ 				item.SetNameOverride(nameOverride);
+@@ -77,7 +77,7 @@ namespace MagicStorage {
+ 		internal static bool ProcessGroupsForText(Recipe recipe, int type, out string theText)
+ 		{
+ 			foreach (int num in recipe.acceptedGroups)
+-				if (RecipeGroup.recipeGroups[num].ContainsItem(type))
++				if (RecipeGroup.recipeGroups[num].Contains(type))
+ 				{
+ 					theText = RecipeGroup.recipeGroups[num].GetText();
+ 					return true;
+diff --git a/UI/GUIs/CraftingGUI.RefreshingRecipes.cs b/UI/GUIs/CraftingGUI.RefreshingRecipes.cs
+index dea087f..2690a35 100644
+--- a/UI/GUIs/CraftingGUI.RefreshingRecipes.cs
++++ b/UI/GUIs/CraftingGUI.RefreshingRecipes.cs
+@@ -226,17 +226,17 @@ namespace MagicStorage {
+ 						graveyard = true;
+ 					}
+ 
+-					TileLoader.AdjTiles(player, item.createTile);
++					player.SetAdjTile(item.createTile);
+ 
+ 					if (player.adjTile[TileID.WorkBenches] || player.adjTile[TileID.Tables] || player.adjTile[TileID.Tables2])
+ 						player.adjTile[TileID.Chairs] = true;
+-					if (player.adjWater || TileID.Sets.CountsAsWaterSource[item.createTile])
++					if (player.adjWater || TileID.Sets.CountsAsLiquidForCrafting[item.createTile][LiquidID.Water])
+ 						adjWater = true;
+-					if (player.adjLava || TileID.Sets.CountsAsLavaSource[item.createTile])
++					if (player.adjLava || TileID.Sets.CountsAsLiquidForCrafting[item.createTile][LiquidID.Lava])
+ 						adjLava = true;
+-					if (player.adjHoney || TileID.Sets.CountsAsHoneySource[item.createTile])
++					if (player.adjHoney || TileID.Sets.CountsAsLiquidForCrafting[item.createTile][LiquidID.Honey])
+ 						adjHoney = true;
+-					if (player.adjShimmer || TileID.Sets.CountsAsShimmerSource[item.createTile])
++					if (player.adjShimmer || TileID.Sets.CountsAsLiquidForCrafting[item.createTile][LiquidID.Shimmer])
+ 						adjShimmer = true;
+ 					if (player.alchemyTable || player.adjTile[TileID.AlchemyTable])
+ 						alchemyTable = true;
+diff --git a/UI/GUIs/DecraftingGUI.Shimmering.cs b/UI/GUIs/DecraftingGUI.Shimmering.cs
+index b15aff2..f495d8c 100644
+--- a/UI/GUIs/DecraftingGUI.Shimmering.cs
++++ b/UI/GUIs/DecraftingGUI.Shimmering.cs
+@@ -106,7 +106,7 @@ namespace MagicStorage {
+ 				using(FlagSwitch.ToggleTrue(ref TEStorageUnit.ignorePrefixesWhenWithdrawing))  // Stupid fugly hack
+ 				using(SecuritySystem.CreateAccessContext())
+ 					foreach (Item item in CraftingGUI.HandleCraftWithdrawAndDeposit(heart, toWithdraw, toDeposit))
+-						Main.LocalPlayer.QuickSpawnItem(new EntitySource_TileEntity(heart), item, item.stack);
++						Main.LocalPlayer.QuickSpawnItem(new EntitySource_TileEntity(heart), item);
+ 
+ 				MagicUI.SetRefresh();
+ 			} else if (Main.netMode == NetmodeID.MultiplayerClient) {
+diff --git a/UI/Selling/SellModeMetadata.cs b/UI/Selling/SellModeMetadata.cs
+index ea3a975..e6692bb 100644
+--- a/UI/Selling/SellModeMetadata.cs
++++ b/UI/Selling/SellModeMetadata.cs
+@@ -1,4 +1,4 @@
+-﻿using Ionic.Zlib;
++﻿using System.IO.Compression;
+ using MagicStorage.Common;
+ using MagicStorage.Common.IO;
+ using MagicStorage.Components;
+@@ -336,7 +336,7 @@ namespace MagicStorage.UI.Selling {
+ 			}
+ 
+ 			byte[] uncompressedData = ms.ToArray();
+-			byte[] compressedData = NetCompression.Compress(uncompressedData, CompressionLevel.BestCompression);
++			byte[] compressedData = NetCompression.Compress(uncompressedData, CompressionLevel.SmallestSize);
+ 
+ 			// Do not write to the actual writer if the compressed data is too large
+ 			if (compressedData.Length >= maximumCapacity)
+@@ -353,7 +353,7 @@ namespace MagicStorage.UI.Selling {
+ 
+ 			int compressedLength = reader.Read7BitEncodedInt();
+ 			byte[] compressedData = reader.ReadBytes(compressedLength);
+-			byte[] uncompressedData = NetCompression.Decompress(compressedData, CompressionLevel.BestCompression);
++			byte[] uncompressedData = NetCompression.Decompress(compressedData, CompressionLevel.SmallestSize);
+ 
+ 			using MemoryStream ms = new MemoryStream(uncompressedData);
+ 			using BinaryReader decompressedReader = new BinaryReader(ms);
+diff --git a/UI/States/CraftingUIState.Hooks.cs b/UI/States/CraftingUIState.Hooks.cs
+index e3aa334..fca8ee9 100644
+--- a/UI/States/CraftingUIState.Hooks.cs
++++ b/UI/States/CraftingUIState.Hooks.cs
+@@ -161,7 +161,7 @@ namespace MagicStorage.UI.States {
+ 				} else {
+ 					// Not using recursion crafting or the recursion simulation produced no results
+ 					// Use the original recipe as a fallback
+-					requiredTiles = CraftingGUI.selectedRecipe.requiredTile;
++					requiredTiles = CraftingGUI.selectedRecipe.GetRequiredTiles();
+ 					conditions = CraftingGUI.selectedRecipe.Conditions;
+ 
+ 					CraftingGUI.lastKnownRecursionErrorForObjects = MagicStorageConfig.IsRecursionEnabled
+diff --git a/UI/States/CraftingUIState.Utils.cs b/UI/States/CraftingUIState.Utils.cs
+index 2738086..ef42dad 100644
+--- a/UI/States/CraftingUIState.Utils.cs
++++ b/UI/States/CraftingUIState.Utils.cs
+@@ -158,7 +158,7 @@ namespace MagicStorage.UI.States {
+ 					Main.mouseItem = WithdrawItem(item, ItemSlot.ShiftInUse);
+ 							
+ 					if (ItemSlot.ShiftInUse)
+-						Main.mouseItem = player.GetItem(Main.myPlayer, Main.mouseItem, GetItemSettings.InventoryEntityToPlayerInventorySettings);
++						Main.mouseItem = player.GetItem(Main.mouseItem, GetItemSettings.QuickTransferFromSlot);
+ 
+ 					changed = true;
+ 					type = item.type;
+diff --git a/UI/States/StorageUIState.cs b/UI/States/StorageUIState.cs
+index a05ccfe..1915b34 100644
+--- a/UI/States/StorageUIState.cs
++++ b/UI/States/StorageUIState.cs
+@@ -540,7 +540,7 @@ namespace MagicStorage.UI.States {
+ 							Main.mouseItem = StorageGUI.DoWithdraw(toWithdraw, ItemSlot.ShiftInUse);
+ 								
+ 							if (ItemSlot.ShiftInUse)
+-								Main.mouseItem = player.GetItem(Main.myPlayer, Main.mouseItem, GetItemSettings.InventoryEntityToPlayerInventorySettings);
++								Main.mouseItem = player.GetItem(Main.mouseItem, GetItemSettings.QuickTransferFromSlot);
+ 								
+ 							changed = true;
+ 							canRefresh = true;
+diff --git a/icon_small.png b/icon_small.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..a0967b52c7d59cb6524860d381face69524c50ce
+GIT binary patch
+literal 688
+zcmV;h0#E&kP)<h;3K|Lk000e1NJLTq0015U0015c1^@s6J20-I00001b5ch_0Itp)
+z=>Px%YDq*vR7i=<mOp3{Q5e8~k$_4lT1!o>!r4%eXo_^uF{OsmVv&GD5l6A<q(a+8
+zaCEeS5sGc0cCI2gbcj-iOj-vOqv;T@9yB2h6io5&pmBKj;d{pk6$_VdxqI)v`@Z|#
+z_wR-9NW8nN;obXB2>}#KYsTiT9d`0>UxP-PN}dKFkw_Sdu~^Jl$K!DTip3%T*CuZO
+zaOc)d0BqY<>*;yJmyicW92U}UD+(Iv{d?2fGO+b)4``&R^ico?zDEEk6x1JF&aX)B
+zgb0*aZY;|JjnwLB^L-%}-4B4h@d<#pl`m@T#&lrwt5RJ52!P`_UK2Ak1+m1oR(b~-
+znTU089{}0hdt?9V;BnBhS7IupC1=Ceaqz@ar_VeJUeX^^C)Bl~av(dE2aP<NTQT03
+zzObA(_k$;vPUKWK4TZ<A%Ak?14&MggX)OgnhBKg%_jE=KJCZxiL;SPl8vv;bX8~ya
+z)4mOnm`=RD2*ASKApmwCYBlsOk6#C$Uhb9PV>~!_1c2P=IspA{9ryRBjwUgDG?4_2
+zwEf`&(0cW3TKzG*yZ}JPZufN@Jn>Mc>M)D!H58m$9rQYN$-N>mg;fA5b^(Awp;?Kq
+zygUiO{L&i$E)A>t?Q2nWDbpz3d)P1_buQU!M_vF>ee&GZIOpp)IO4h+)395oLOwEA
+z1z>Shb)d$U>e){9gU5tAfyg|r94Hu1edaL)ddiIUcFBDMAe>1W3g=I$`Mgx_0O0eu
+zs`HV)W1#h5nL;Aod0Z^5&FasCKUaInC8mFqworXr4!oqm7)?R!BQrbfYfN7RM*JI~
+WozXJoQ~E#v0000<MNUMnLSTX*fI4^p
+
+literal 0
+HcmV?d00001
+

@@ -1,0 +1,281 @@
+{
+  "ResetDefaultUIScale": false,
+  "SmartCursorToggle": true,
+  "MapEnabled": true,
+  "InvasionBarMode": 2,
+  "AutoSave": true,
+  "AutoPause": false,
+  "Language": "en-US",
+  "PlacementPreview": true,
+  "GoreVisualsAllowed": true,
+  "WorldRollbacksToKeep": 2,
+  "TeamNameplateDistance": 2000,
+  "MultiplayerNPCSmoothingRange": 300,
+  "VolumeSound": 1.0,
+  "VolumeAmbient": 1.0,
+  "VolumeMusic": 1.0,
+  "UnlockMusicSwap": false,
+  "UseExperimentalFeatures": false,
+  "KeyFavoriteModifier": "LeftAlt",
+  "Fullscreen": false,
+  "WindowMaximized": false,
+  "WindowBorderless": true,
+  "ControllerGlyphs": -1,
+  "DisplayWidth": 1280,
+  "DisplayHeight": 800,
+  "GraphicsQuality": 0,
+  "BackgroundEnabled": true,
+  "FrameSkipMode": 2,
+  "LightingMode": 3,
+  "BackgroundParallax": 60,
+  "ShowItemText": true,
+  "LastLaunchedVersion": 326,
+  "ClientUUID": "4d4698a3-485b-44b0-9600-ff9861b7971a",
+  "UseSmartCursorForCommonBlocks": false,
+  "UseSmartAxeAfterSmartPickaxe": false,
+  "SmartCursorHoldCanReleaseMidUse": false,
+  "DisableLeftShiftTrashCan": true,
+  "DisableQuickTrash": false,
+  "HighlightNewItems": true,
+  "HidePasswords": false,
+  "ReverseUpDownForArmorSetBonuses": false,
+  "MouseShowBuildingGrid": false,
+  "AllowUnfocusedInputOnGamepad": false,
+  "LockOnPriority": 2,
+  "TitleMusic": "Current",
+  "InvisibleCursorForGamepad": true,
+  "GamepadDisableInstructionsDisplay": false,
+  "SettingsUnlock_WorldEvil": false,
+  "SettingsEnabled_MinersWobble": true,
+  "SettingBlockGamepadsEntirely": false,
+  "SettingsEnabled_OpaqueBoxBehindTooltips": true,
+  "SettingDontScaleMainMenuUp": false,
+  "SettingsEnabled_TilesSwayInWind": true,
+  "SettingsEnabled_AutoReuseAllItems": false,
+  "UseStormEffect": true,
+  "UseHeatDistortion": true,
+  "ForegroundSunlightEffects": true,
+  "WaveQuality": 3,
+  "Support4K": true,
+  "Support8K": true,
+  "MouseColor": {
+    "R": 255,
+    "G": 50,
+    "B": 95
+  },
+  "MouseBorderColor": {
+    "R": 64,
+    "G": 64,
+    "B": 64,
+    "A": 64
+  },
+  "QuickLaunch": false,
+  "AssetFileWatcherEnabled": true,
+  "Zoom": 1.0,
+  "UIScale": 1.4666667,
+  "MapScale": 1.0,
+  "FlashIconForEvents": "All",
+  "Display": "",
+  "DisplayScreen": "",
+  "ThrottleWhenInactive": true,
+  "UnpinFromCore0": false,
+  "DoorAutoOpeningMode": 2,
+  "HoverControlMode": 0,
+  "DashControlMode": 0,
+  "CraftingControlMode": 0,
+  "StackToChestsPreferredMode": 0,
+  "CraftFromNearbyChests": true,
+  "WaterfallDrawLimit": 1000,
+  "FlashyEffectsWorld": true,
+  "FlashyEffectsInterface": true,
+  "PlayWhenUnfocused": false,
+  "UseScreenShake": true,
+  "ShowLoadoutShareHint": true,
+  "PortraitPreference": 0,
+  "SecretSeeds": [],
+  "ModBrowserPassphrase": "",
+  "DownloadModsFromServers": true,
+  "AutomaticallyReloadAndEnableModsLeavingModBrowser": true,
+  "AutomaticallyReloadRequiredModsLeavingModsScreen": true,
+  "RemoveForcedMinimumZoom": false,
+  "ATTACKSPEEDSCALINGTOOLTIPVISIBILITY": 1,
+  "AvoidGithub": false,
+  "AvoidImgur": false,
+  "EarlyAutoUpdate": false,
+  "ShowModMenuNotifications": true,
+  "ShowNewUpdatedModsInfo": true,
+  "ShowConfirmationWindowWhenEnableDisableAllMods": true,
+  "LastSelectedModMenu": "Terraria/MenutML",
+  "KnownMenuThemes": "Terraria/MenutML,Terraria/MenuJourneysEnd,Terraria/MenuOldVanilla,Terraria/MenuBiggerAndBoulder",
+  "BossBarStyle": "Terraria/DefaultBossBarStyle",
+  "SeenFirstLaunchModderWelcomeMessage": false,
+  "LastLaunchedTModLoaderVersion": "9999.0",
+  "BetaUpgradeWelcomed144": false,
+  "LastLaunchedTModLoaderAlphaSha": "ee6283d07641cfefbd532f03fdab1162608d1dcc",
+  "LastPreviewFreezeNotificationSeen": "0.0",
+  "ModPackActive": null,
+  "LatestNewsTimestamp": 1796088585,
+  "WarnedFamilyShareDontShowAgain": false,
+  "ModsMenuSortMode": "RecentlyUpdated",
+  "LiquidSlopeFix": true,
+  "MinimapFrame": "Default",
+  "ShowBossBarHealthText": true,
+  "PlayerResourcesSet": "New",
+  "RGBUpdatesPerSecond": 45.0,
+  "UseRazerRGB": true,
+  "RazerColorProfile": {
+    "Keyboard": {
+      "R": 1.0,
+      "G": 0.765,
+      "B": 0.568
+    },
+    "Mouse": {
+      "R": 1.0,
+      "G": 0.765,
+      "B": 0.568
+    },
+    "Keypad": {
+      "R": 1.0,
+      "G": 0.765,
+      "B": 0.568
+    },
+    "Mousepad": {
+      "R": 1.0,
+      "G": 0.765,
+      "B": 0.568
+    },
+    "Headset": {
+      "R": 1.0,
+      "G": 0.765,
+      "B": 0.568
+    },
+    "Generic": {
+      "R": 1.0,
+      "G": 0.765,
+      "B": 0.568
+    },
+    "Virtual": {
+      "R": 1.0,
+      "G": 0.765,
+      "B": 0.568
+    }
+  },
+  "UseCorsairRGB": true,
+  "CorsairColorProfile": {
+    "Keyboard": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Mouse": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Keypad": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Mousepad": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Headset": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Generic": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Virtual": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    }
+  },
+  "UseLogitechRGB": true,
+  "LogitechColorProfile": {
+    "Keyboard": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Mouse": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Keypad": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Mousepad": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Headset": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Generic": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Virtual": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    }
+  },
+  "UseSteelSeriesRGB": true,
+  "SteelSeriesColorProfile": {
+    "Keyboard": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Mouse": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Keypad": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Mousepad": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Headset": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Generic": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    },
+    "Virtual": {
+      "R": 1.0,
+      "G": 1.0,
+      "B": 1.0
+    }
+  },
+  "FilterLimit": 16,
+  "FilterPriorityThreshold": "VeryLow",
+  "CloudSavingDefault": false,
+  "ResourcePacks": []
+}

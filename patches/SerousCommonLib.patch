@@ -1,0 +1,132 @@
+diff --git a/src/API/Helpers/TileScanning.cs b/src/API/Helpers/TileScanning.cs
+index 1a484c8..7431a71 100644
+--- a/src/API/Helpers/TileScanning.cs
++++ b/src/API/Helpers/TileScanning.cs
+@@ -24,18 +24,12 @@ namespace SerousCommonLib.API.Helpers
+ 				SceneMetricsScanSettings settings = new SceneMetricsScanSettings
+ 				{
+ 					VisualScanArea = null,
+-					BiomeScanCenterPositionInWorld = worldCenter,
+-					ScanOreFinderData = false
++					BiomeScanCenterPositionInWorld = worldCenter
+ 				};
+ 
+ 				DoBlockHooks = true;
+ 
+-				sceneMetrics.ScanAndExportToMain(settings);
+-
+-				DoBlockHooks = false;
+-
+-				// Reset the player's biomes to reset
+-				Main.LocalPlayer.ForceUpdateBiomes();
++				sceneMetrics.Scan(settings);
+ 
+ 				return sceneMetrics;
+ 			}
+@@ -44,6 +38,10 @@ namespace SerousCommonLib.API.Helpers
+ 				// Swallow any exceptions
+ 				return null;
+ 			}
++			finally
++			{
++				DoBlockHooks = false;
++			}
+ 		}
+ 	}
+ }
+diff --git a/src/API/Helpers/TooltipHelper.cs b/src/API/Helpers/TooltipHelper.cs
+index f8d29a8..bf58286 100644
+--- a/src/API/Helpers/TooltipHelper.cs
++++ b/src/API/Helpers/TooltipHelper.cs
+@@ -88,7 +88,7 @@ namespace SerousCommonLib.API
+ 
+ 					if (Main.LocalPlayer.chest != -1)
+ 					{
+-						ChestUI.GetContainerUsageInfo(out bool _, out Item[] chestinv);
++						Item[] chestinv = Main.LocalPlayer.GetCurrentContainer().item;
+ 
+ 						if (ChestUI.IsBlockedFromTransferIntoChest(item, chestinv))
+ 							TryUpdateIndex(ref index, tooltips, "NoTransfer");
+@@ -112,12 +112,12 @@ namespace SerousCommonLib.API
+ 
+ 							int attackSpeedScalingTooltipVisibility = ModLoader.attackSpeedScalingTooltipVisibility;
+ 
+-							if (item.DamageType == DamageClass.MeleeNoSpeed || ItemID.Sets.BonusAttackSpeedMultiplier[item.type] == 0f)
++							if (item.DamageType == DamageClass.MeleeNoSpeed || ItemID.Sets.BonusMeleeSpeedMultiplier[item.type] == 0f)
+ 							{
+ 								if (attackSpeedScalingTooltipVisibility == 0)
+ 									TryUpdateIndex(ref index, tooltips, "NoSpeedScaling");
+ 							}
+-							else if (ItemID.Sets.BonusAttackSpeedMultiplier[item.type] != 1f)
++							else if (ItemID.Sets.BonusMeleeSpeedMultiplier[item.type] != 1f)
+ 							{
+ 								if (attackSpeedScalingTooltipVisibility <= 1)
+ 									TryUpdateIndex(ref index, tooltips, "SpecialSpeedScaling");
+@@ -149,7 +149,7 @@ namespace SerousCommonLib.API
+ 					if (item.vanity)
+ 						TryUpdateIndex(ref index, tooltips, "Vanity");
+ 
+-					if (!item.vanity && item.FitsAccessoryVanitySlot)
++					if (!item.vanity && item.accessory && item.hasVanityEffects)
+ 						TryUpdateIndex(ref index, tooltips, "VanityLegal");
+ 
+ 					if (item.defense > 0)
+diff --git a/src/API/Input/RawTextIME.cs b/src/API/Input/RawTextIME.cs
+index 3e0fd2f..76e4871 100644
+--- a/src/API/Input/RawTextIME.cs
++++ b/src/API/Input/RawTextIME.cs
+@@ -108,7 +108,7 @@ namespace SerousCommonLib.API.Input
+ 			PlayerInput.WritingText = true;
+ 			Main.instance.HandleIME();
+ 
+-			if (!Main.hasFocus)
++			if (!FocusHelper.AllowInputProcessing)
+ 				return;
+ 
+ 			Main.inputTextEnter = false;
+diff --git a/src/API/Sources/PossibleAssetsDirectoryRedirectContentSource.cs b/src/API/Sources/PossibleAssetsDirectoryRedirectContentSource.cs
+index c736dff..c8c72d6 100644
+--- a/src/API/Sources/PossibleAssetsDirectoryRedirectContentSource.cs
++++ b/src/API/Sources/PossibleAssetsDirectoryRedirectContentSource.cs
+@@ -39,6 +39,15 @@ namespace SerousCommonLib.API.Sources
+ 
+ 			this.file = file;
+ 
++			Refresh();
++		}
++
++		/// <inheritdoc/>
++		public override string FileWatcherPath => null;
++
++		/// <inheritdoc cref="TModContentSource.Refresh"/>
++		public override void Refresh()
++		{
+ 			// Skip loading assets on servers
+ 			if (Main.dedServ)
+ 				return;
+diff --git a/src/UI/EnhancedItemSlot.cs b/src/UI/EnhancedItemSlot.cs
+index 451ea59..9eb1f73 100644
+--- a/src/UI/EnhancedItemSlot.cs
++++ b/src/UI/EnhancedItemSlot.cs
+@@ -101,7 +101,7 @@ namespace SerousCommonLib.UI
+ 			Scale = scale;
+ 
+ 			storedItem = new Item();
+-			storedItem.SetDefaults();
++			storedItem.SetDefaults(0);
+ 
+ 			Width.Set(TextureAssets.InventoryBack9.Value.Width * scale, 0f);
+ 			Height.Set(TextureAssets.InventoryBack9.Value.Height * scale, 0f);
+diff --git a/src/UI/NewUIScrollBar.cs b/src/UI/NewUIScrollBar.cs
+index 924ec56..ccc64ed 100644
+--- a/src/UI/NewUIScrollBar.cs
++++ b/src/UI/NewUIScrollBar.cs
+@@ -119,7 +119,7 @@ namespace SerousCommonLib.UI
+ 				Vector2 mousePosition = Main.MouseScreen;
+ 				bool isHoveringOverHandle = _isHoveringOverHandle;
+ 				_isHoveringOverHandle = handleRectangle.Contains(new Point((int)mousePosition.X, (int)mousePosition.Y));
+-				if (!isHoveringOverHandle && _isHoveringOverHandle && Main.hasFocus && !IsDragging)
++				if (!isHoveringOverHandle && _isHoveringOverHandle && FocusHelper.AllowInputProcessing && !IsDragging)
+ 					SoundEngine.PlaySound(SoundID.MenuTick);
+ 			}
+ 		}

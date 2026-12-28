@@ -1,0 +1,25 @@
+# tModLoader 1.4.5-dev mod updates (unofficial)
+
+Unofficial rebuilds of 8 mods so they run on the tModLoader 1.4.5-dev beta. All credit goes to the original authors; please don't report problems with these builds to them. When an author releases an official 1.4.5 version, use that instead.
+
+**Install:** close the game, copy the files from `Mods/` into `Documents\My Games\Terraria\tModLoader-dev\Mods`, start the game and turn them on. Magic Storage needs SerousCommonLib, and MSStarterBag needs Magic Storage.
+
+| Mod | Original source | Starting commit | Licence |
+|---|---|---|---|
+| Fargowiltas | https://github.com/Fargo-Team/FargosMutantMod | 71f51cd | MIT |
+| ImproveGame (Quality of Terraria) | https://github.com/487666123/ImproveGame | 23742b4 | MIT |
+| LifeSourcesLight | https://github.com/chev2/terraria-mods | d7c40e8 | GPL-3.0 |
+| MagicStorage | https://github.com/blushiemagic/MagicStorage | 7fefdec | MIT |
+| MapWorldVIew | https://github.com/Drovyng/MapWorldVIew | 934ed83 | MIT |
+| MSStarterBag | https://github.com/00oskkon/MSStarterBag | 40d842f | MIT |
+| SerousCommonLib | https://github.com/absoluteAquarian/SerousCommonLib | e9eedaf | MIT |
+| Wikithis | https://github.com/BasicallyIAmFox/Wikithis | 86fd2c0 | Apache-2.0 |
+
+- `patches/`: every change made to each author's source, December 2026
+- `sources/`: full changed source for LifeSourcesLight
+- `licences/`: the authors' licences
+- `tmod-update/`: the scripts and in-game test mod used to update and check the mods
+
+ImproveGame also needs SilkyUIFramework, which is not included because its author states no licence.
+Beyond the 1.4.5 update, Fargowiltas has 23 extra trades for new 1.4.5 boss bag, trophy, crate and banner drops.
+Tested in single player only.

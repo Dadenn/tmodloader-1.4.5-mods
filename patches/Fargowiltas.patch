@@ -1,0 +1,1717 @@
+diff --git a/Common/Systems/Recipes/BannerRecipeSystem.cs b/Common/Systems/Recipes/BannerRecipeSystem.cs
+index 0427d4c..96ba6bc 100644
+--- a/Common/Systems/Recipes/BannerRecipeSystem.cs
++++ b/Common/Systems/Recipes/BannerRecipeSystem.cs
+@@ -364,6 +364,8 @@ private static void AddBannerToAccessoryRecipes()
+         AddBannerGroupToItemRecipe(AnyMagmaStoneBanner, ItemID.MagmaStone);
+         AddBannerGroupToItemRecipe(AnyShackleBanner, ItemID.Shackle);
+         AddBannerToItemRecipe(ItemID.SharkBanner, ItemID.DivingHelmet);
++        AddBannerToItemRecipe(ItemID.OrcaBanner, ItemID.DivingHelmet);
++        AddBannerGroupToItemRecipe(AnyGraniteBanner, ItemID.SnappingStone);
+         #endregion
+ 
+         #region Post Wall of Flesh
+@@ -374,6 +376,11 @@ private static void AddBannerToAccessoryRecipes()
+         AddBannerToItemRecipe(ItemID.MimicBanner, ItemID.PhilosophersStone, conditions: Condition.Hardmode);
+         AddBannerToItemRecipe(ItemID.MimicBanner, ItemID.CrossNecklace, conditions: Condition.Hardmode);
+         AddBannerToItemRecipe(ItemID.MimicBanner, ItemID.StarCloak, conditions: Condition.Hardmode);
++        AddBannerToItemRecipe(ItemID.MimicBanner, ItemID.HeavySling, conditions: Condition.Hardmode);
++        AddBannerToItemRecipe(ItemID.DesertLamiaBanner, ItemID.SnakeBand, conditions: Condition.Hardmode);
++        AddBannerToItemRecipe(ItemID.CursedHammerBanner, ItemID.WickedArmlet, conditions: Condition.Hardmode);
++        AddBannerToItemRecipe(ItemID.CrimsonAxeBanner, ItemID.WickedArmlet, conditions: Condition.Hardmode);
++        AddBannerToItemRecipe(ItemID.BigMimicHallowBanner, ItemID.AmmoCycler4, conditions: Condition.Hardmode);
+         #endregion
+ 
+         #region Downed Pirates
+@@ -553,6 +560,7 @@ private static void AddBannerToMaterialRecipes()
+         AddBannerToItemRecipe(ItemID.MothBanner, ItemID.ButterflyDust, conditions: Condition.DownedMechBossAny);
+         AddBannerToItemRecipe(ItemID.RedDevilBanner, ItemID.FireFeather, conditions: Condition.DownedMechBossAny);
+         AddBannerToItemRecipe(ItemID.VampireBanner, ItemID.BrokenBatWing, conditions: Condition.DownedMechBossAny);
++        AddBannerToItemRecipe(ItemID.PixieBanner, ItemID.EnchantedPixieDust, conditions: Condition.DownedMechBossAny);
+ 
+         //AddBannerToItemRecipe(ItemID.DungeonSpiritBanner, ItemID.Ectoplasm, resultAmount: 50, conditions: Condition.DownedPlantera);
+         AddBannerToItemRecipe(ItemID.MothronBanner, ItemID.BrokenHeroSword, conditions: Condition.DownedPlantera);
+@@ -567,6 +575,8 @@ private static void AddBannerToMiscItemRecipes()
+         AddBannerGroupToItemRecipe(AnyDungeonSkeletalT1Banner, ItemID.BoneWand);
+         AddBannerGroupToItemRecipe(AnyBloodMoonFishingT1Banner, ItemID.BloodFishingRod);
+         AddBannerToItemRecipe(ItemID.WormBanner, ItemID.WhoopieCushion);
++        AddBannerToItemRecipe(ItemID.GreekSkeletonBanner, ItemID.StressBall);
++        AddBannerToItemRecipe(ItemID.RavenBanner, ItemID.RavenFeather);
+ 
+         AddBannerToItemRecipe(ItemID.BloodNautilusBanner, ItemID.BloodMoonMonolith, conditions: Condition.Hardmode);
+         AddBannerToItemRecipe(ItemID.ChaosElementalBanner, ItemID.RodofDiscord, bannerAmount: 4, conditions: Condition.Hardmode);
+@@ -614,6 +624,7 @@ private static void AddBannerToMountOrPetRecipes()
+         AddBannerToItemRecipe(ItemID.PigronBanner, ItemID.PigronMinecart, conditions: Condition.Hardmode);
+ 
+         AddBannerToItemRecipe(ItemID.EyezorBanner, ItemID.EyeSpring, conditions: Condition.DownedMechBossAny);
++        AddBannerToItemRecipe(ItemID.VampireBanner, ItemID.BatMountItem, conditions: Condition.DownedMechBossAny);
+ 
+         AddBannerGroupToItemRecipe(AnyArmoredBonesBanner, ItemID.WispinaBottle, conditions: Condition.DownedPlantera);
+ 
+@@ -639,6 +650,8 @@ private static void AddBannerToWeaponRecipes()
+         AddBannerToItemRecipe(ItemID.UndeadMinerBanner, ItemID.BonePickaxe);
+         AddBannerGroupToItemRecipe(AntlionChargerOrSwarmerBanner, ItemID.AntlionClaw);
+         AddBannerToItemRecipe(ItemID.ZombieBanner, ItemID.ZombieArm);
++        AddBannerToItemRecipe(ItemID.WaterBoltMimicBanner, ItemID.WaterBolt);
++        AddBannerGroupToItemRecipe(AnyPirateBanner, ItemID.DeadCellsBarrelLauncher, conditions: Condition.DownedPirates);
+ 
+         AddBannerGroupToItemRecipe(AnyCascadeBanner, ItemID.Cascade, groupAmount: 8, conditions: Condition.DownedSkeletron);
+ 
+diff --git a/Common/Systems/Recipes/ContainerRecipeSystem.cs b/Common/Systems/Recipes/ContainerRecipeSystem.cs
+index e94cff1..edc5409 100644
+--- a/Common/Systems/Recipes/ContainerRecipeSystem.cs
++++ b/Common/Systems/Recipes/ContainerRecipeSystem.cs
+@@ -44,7 +44,8 @@ private static void AddPreHMTreasureBagRecipes()
+             ItemID.BeesKnees,
+             ItemID.BeeGun,
+             ItemID.BeeKeeper,
+-            ItemID.HoneyComb
++            ItemID.HoneyComb,
++            ItemID.QueenOfBees
+         );
+         CreateTreasureGroupRecipe(ItemID.QueenBeeTrophy,
+             ItemID.HoneyedGoggles,
+@@ -91,7 +92,8 @@ private static void AddHMTreasureBagRecipes()
+             ItemID.LeafBlower,
+             ItemID.Seedler,
+             ItemID.FlowerPow,
+-            ItemID.WaspGun
++            ItemID.WaspGun,
++            ItemID.FlowerWhip
+         );
+         CreateTreasureGroupRecipe(ItemID.PlanteraTrophy,
+             ItemID.TheAxe,
+@@ -107,7 +109,8 @@ private static void AddHMTreasureBagRecipes()
+             ItemID.Picksaw,
+             ItemID.HeatRay,
+             ItemID.StaffofEarth,
+-            ItemID.GolemFist
++            ItemID.GolemFist,
++            ItemID.MobiusStrip
+         );
+ 
+         // Duke Fishron
+@@ -116,7 +119,9 @@ private static void AddHMTreasureBagRecipes()
+             ItemID.Tsunami,
+             ItemID.RazorbladeTyphoon,
+             ItemID.TempestStaff,
+-            ItemID.BubbleGun
++            ItemID.BubbleGun,
++            ItemID.FlaironFlail,
++            ItemID.EelWhip
+         );
+         CreateTreasureGroupRecipe(ItemID.DukeFishronTrophy, ItemID.FishronWings);
+ 
+@@ -144,7 +149,8 @@ private static void AddHMTreasureBagRecipes()
+             ItemID.LastPrism,
+             ItemID.LunarFlareBook,
+             ItemID.RainbowCrystalStaff,
+-            ItemID.MoonlordTurretStaff
++            ItemID.MoonlordTurretStaff,
++            ItemID.MoonLordWhip
+         );
+         CreateTreasureGroupRecipe(ItemID.MoonLordTrophy, ItemID.MeowmereMinecart);
+     }
+@@ -233,7 +239,8 @@ private static void AddEventTreasureBagRecipes()
+             ItemID.CosmicCarKey,
+             ItemID.AntiGravityHook,
+             ItemID.ChargedBlasterCannon,
+-            ItemID.LaserDrill
++            ItemID.LaserDrill,
++            ItemID.ArcSurge
+         );
+ 
+         // Flying Dutchman
+@@ -244,7 +251,8 @@ private static void AddEventTreasureBagRecipes()
+             ItemID.PirateStaff,
+             ItemID.GoldRing,
+             ItemID.Cutlass,
+-            ItemID.PirateMinecart
++            ItemID.PirateMinecart,
++            ItemID.DeadCellsBarrelLauncher
+         );
+     }
+ 
+@@ -366,6 +374,8 @@ private static void AddCrateRecipes()
+         CreateCrateRecipe(ItemID.Handgun, FargoRecipeGroups.AnyDungeonCrate, 3, -1, ItemID.GoldenKey);
+         CreateCrateRecipe(ItemID.ShadowKey, FargoRecipeGroups.AnyDungeonCrate, 3, -1, ItemID.GoldenKey);
+         CreateCrateRecipe(ItemID.BlueMoon, FargoRecipeGroups.AnyDungeonCrate, 3, -1, ItemID.GoldenKey);
++        CreateCrateRecipe(ItemID.SilverBracer, FargoRecipeGroups.AnyDungeonCrate, 3, -1, ItemID.GoldenKey);
++        CreateCrateRecipe(ItemID.DeadCellsRamRune, FargoRecipeGroups.AnyDungeonCrate, 3, -1, ItemID.GoldenKey);
+         CreateCrateRecipe(ItemID.BoneWelder, FargoRecipeGroups.AnyDungeonCrate, 3, -1, ItemID.GoldenKey);
+         CreateCrateRecipe(ItemID.AlchemyTable, FargoRecipeGroups.AnyDungeonCrate, 3, -1, ItemID.GoldenKey);
+         CreateCrateRecipe(ItemID.BewitchingTable, FargoRecipeGroups.AnyDungeonCrate, 3, -1, ItemID.GoldenKey);
+diff --git a/Content/Items/Ammo/CoinBags.cs b/Content/Items/Ammo/CoinBags.cs
+index 3d6ce42..f62c8cc 100644
+--- a/Content/Items/Ammo/CoinBags.cs
++++ b/Content/Items/Ammo/CoinBags.cs
+@@ -16,8 +16,6 @@ public override void SetStaticDefaults()
+     public override void SetDefaults()
+     {
+         Item.CloneDefaults(AmmunitionItem);
+-        Item.width = 26;
+-        Item.height = 26;
+         Item.consumable = false;
+         Item.maxStack = 1;
+         Item.value *= 100; // plat value is 5M, limit is 2.147B, cant do 1000 etc or else overflow
+diff --git a/Content/Items/Explosives/AutoHouse.cs b/Content/Items/Explosives/AutoHouse.cs
+index 7c16342..abf1af5 100644
+--- a/Content/Items/Explosives/AutoHouse.cs
++++ b/Content/Items/Explosives/AutoHouse.cs
+@@ -21,8 +21,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 10;
+-        Item.height = 32;
+         Item.maxStack = 9999;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/BoomShuriken.cs b/Content/Items/Explosives/BoomShuriken.cs
+index 828b9a2..5993a0a 100644
+--- a/Content/Items/Explosives/BoomShuriken.cs
++++ b/Content/Items/Explosives/BoomShuriken.cs
+@@ -14,8 +14,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 11;
+-        Item.height = 11;
+         Item.damage = 10;
+         Item.noMelee = true;
+         Item.consumable = true;
+diff --git a/Content/Items/Explosives/BridgeAtomizer.cs b/Content/Items/Explosives/BridgeAtomizer.cs
+index 6867934..8660633 100644
+--- a/Content/Items/Explosives/BridgeAtomizer.cs
++++ b/Content/Items/Explosives/BridgeAtomizer.cs
+@@ -27,8 +27,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 56;
+-        Item.height = 46;
+         Item.pick = 50;
+         Item.useStyle = ItemUseStyleID.Shoot;
+         Item.rare = ItemRarityID.Green;
+diff --git a/Content/Items/Explosives/CityBuster.cs b/Content/Items/Explosives/CityBuster.cs
+index 6d0f74b..0b7f791 100644
+--- a/Content/Items/Explosives/CityBuster.cs
++++ b/Content/Items/Explosives/CityBuster.cs
+@@ -30,8 +30,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 38;
+-        Item.height = 46;
+         Item.maxStack = Item.CommonMaxStack;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/DoubleObsidianInstabridge.cs b/Content/Items/Explosives/DoubleObsidianInstabridge.cs
+index 67dfd7e..12d27c8 100644
+--- a/Content/Items/Explosives/DoubleObsidianInstabridge.cs
++++ b/Content/Items/Explosives/DoubleObsidianInstabridge.cs
+@@ -24,8 +24,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 10;
+-        Item.height = 32;
+         Item.maxStack = 9999;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/GalacticReformer.cs b/Content/Items/Explosives/GalacticReformer.cs
+index c53fe7b..18c0522 100644
+--- a/Content/Items/Explosives/GalacticReformer.cs
++++ b/Content/Items/Explosives/GalacticReformer.cs
+@@ -25,8 +25,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 38;
+-        Item.height = 42;
+         Item.maxStack = Item.CommonMaxStack;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/GraveBuster.cs b/Content/Items/Explosives/GraveBuster.cs
+index e73a53a..7e0fc6a 100644
+--- a/Content/Items/Explosives/GraveBuster.cs
++++ b/Content/Items/Explosives/GraveBuster.cs
+@@ -15,8 +15,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 11;
+-        Item.height = 11;
+         Item.maxStack = 9999;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/HalfInstavator.cs b/Content/Items/Explosives/HalfInstavator.cs
+index cb473ae..2a2f7cc 100644
+--- a/Content/Items/Explosives/HalfInstavator.cs
++++ b/Content/Items/Explosives/HalfInstavator.cs
+@@ -18,8 +18,6 @@ public override bool IsLoadingEnabled(Mod mod)
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 10;
+-        Item.height = 32;
+         Item.maxStack = 9999;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/InstaBridge.cs b/Content/Items/Explosives/InstaBridge.cs
+index 77802a1..f83246b 100644
+--- a/Content/Items/Explosives/InstaBridge.cs
++++ b/Content/Items/Explosives/InstaBridge.cs
+@@ -24,8 +24,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 10;
+-        Item.height = 32;
+         Item.maxStack = 9999;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/InstaPond.cs b/Content/Items/Explosives/InstaPond.cs
+index 7b59434..5faefc5 100644
+--- a/Content/Items/Explosives/InstaPond.cs
++++ b/Content/Items/Explosives/InstaPond.cs
+@@ -24,8 +24,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 46;
+-        Item.height = 48;
+         Item.maxStack = 9999;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/InstaTrack.cs b/Content/Items/Explosives/InstaTrack.cs
+index d968d74..a1941d9 100644
+--- a/Content/Items/Explosives/InstaTrack.cs
++++ b/Content/Items/Explosives/InstaTrack.cs
+@@ -24,8 +24,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 10;
+-        Item.height = 32;
+         Item.maxStack = 9999;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/Instavator.cs b/Content/Items/Explosives/Instavator.cs
+index 4d96811..e6256a2 100644
+--- a/Content/Items/Explosives/Instavator.cs
++++ b/Content/Items/Explosives/Instavator.cs
+@@ -24,8 +24,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 10;
+-        Item.height = 32;
+         Item.maxStack = 9999;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/LihzahrdInstactuationBomb.cs b/Content/Items/Explosives/LihzahrdInstactuationBomb.cs
+index 83ca606..393e523 100644
+--- a/Content/Items/Explosives/LihzahrdInstactuationBomb.cs
++++ b/Content/Items/Explosives/LihzahrdInstactuationBomb.cs
+@@ -24,8 +24,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 10;
+-        Item.height = 32;
+         Item.maxStack = 9999;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/MiniDirtInstaBridge.cs b/Content/Items/Explosives/MiniDirtInstaBridge.cs
+index 66948fe..3d3636a 100644
+--- a/Content/Items/Explosives/MiniDirtInstaBridge.cs
++++ b/Content/Items/Explosives/MiniDirtInstaBridge.cs
+@@ -24,8 +24,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 10;
+-        Item.height = 32;
+         Item.maxStack = 9999;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/MiniInstaBridge.cs b/Content/Items/Explosives/MiniInstaBridge.cs
+index 86d427a..b2b7072 100644
+--- a/Content/Items/Explosives/MiniInstaBridge.cs
++++ b/Content/Items/Explosives/MiniInstaBridge.cs
+@@ -24,8 +24,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 10;
+-        Item.height = 32;
+         Item.maxStack = 9999;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/MiniObsidianInstaBridge.cs b/Content/Items/Explosives/MiniObsidianInstaBridge.cs
+index a9f3dab..ea854c3 100644
+--- a/Content/Items/Explosives/MiniObsidianInstaBridge.cs
++++ b/Content/Items/Explosives/MiniObsidianInstaBridge.cs
+@@ -24,8 +24,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 10;
+-        Item.height = 32;
+         Item.maxStack = 9999;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/ObsidianInstaBridge.cs b/Content/Items/Explosives/ObsidianInstaBridge.cs
+index 64f9de1..1e514b2 100644
+--- a/Content/Items/Explosives/ObsidianInstaBridge.cs
++++ b/Content/Items/Explosives/ObsidianInstaBridge.cs
+@@ -24,8 +24,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 10;
+-        Item.height = 32;
+         Item.maxStack = 9999;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/ObsidianWreckingBall.cs b/Content/Items/Explosives/ObsidianWreckingBall.cs
+index d085150..7ce884c 100644
+--- a/Content/Items/Explosives/ObsidianWreckingBall.cs
++++ b/Content/Items/Explosives/ObsidianWreckingBall.cs
+@@ -13,8 +13,6 @@ public class ObsidianWreckingBall : ModItem
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 32;
+-        Item.height = 36;
+         Item.useStyle = ItemUseStyleID.Shoot;
+         Item.useTime = 60;
+         Item.useAnimation = 60;
+diff --git a/Content/Items/Explosives/OmniBridgifier.cs b/Content/Items/Explosives/OmniBridgifier.cs
+index e6ae467..cfe50bd 100644
+--- a/Content/Items/Explosives/OmniBridgifier.cs
++++ b/Content/Items/Explosives/OmniBridgifier.cs
+@@ -20,8 +20,6 @@ public override bool IsLoadingEnabled(Mod mod)
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 10;
+-        Item.height = 32;
+         Item.maxStack = 1;
+         Item.consumable = false;
+         Item.useStyle = ItemUseStyleID.Swing;
+@@ -80,8 +78,6 @@ public override bool IsLoadingEnabled(Mod mod)
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 10;
+-        Item.height = 32;
+         Item.maxStack = 1;
+         Item.consumable = false;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Explosives/UniversalCollapse.cs b/Content/Items/Explosives/UniversalCollapse.cs
+index f949b96..b21fddc 100644
+--- a/Content/Items/Explosives/UniversalCollapse.cs
++++ b/Content/Items/Explosives/UniversalCollapse.cs
+@@ -26,8 +26,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 52;
+-        Item.height = 46;
+         Item.maxStack = Item.CommonMaxStack;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/FargoGlobalItem.cs b/Content/Items/FargoGlobalItem.cs
+index 0a1cf7f..947b5d7 100644
+--- a/Content/Items/FargoGlobalItem.cs
++++ b/Content/Items/FargoGlobalItem.cs
+@@ -779,7 +779,7 @@ public override void NetReceive(Item item, BinaryReader reader)
+         FromEnchantedTree = reader.ReadBoolean();
+         base.NetReceive(item, reader);
+     }
+-    public override bool PreDrawInInventory(Item item, SpriteBatch spriteBatch, Vector2 position, Rectangle frame, Color drawColor, Color itemColor, Vector2 origin, float scale)
++    public override bool PreDrawInInventory(Item item, SpriteBatch spriteBatch, Vector2 position, Rectangle frame, Color drawColor, Color itemColor, Vector2 origin, float scale, SpriteEffects spriteEffects)
+     {
+         if (RecipeGroupAnimationItems != null)
+         {
+@@ -806,7 +806,7 @@ public override bool PreDrawInInventory(Item item, SpriteBatch spriteBatch, Vect
+             Texture2D texture = ModContent.Request<Texture2D>("Fargowiltas/Assets/Symbols/Infinity").Value;
+             Main.EntitySpriteDraw(texture, position + new Vector2(14f, -16f) * scale, null, Color.White, 0, texture.Size() * 0.5f, scale, SpriteEffects.None, 0);
+         }
+-        return base.PreDrawInInventory(item, spriteBatch, position, frame, drawColor, itemColor, origin, scale);
++        return base.PreDrawInInventory(item, spriteBatch, position, frame, drawColor, itemColor, origin, scale, spriteEffects);
+     }
+ 
+     public override void SetStaticDefaults()
+diff --git a/Content/Items/Misc/AutoSummoner.cs b/Content/Items/Misc/AutoSummoner.cs
+index 19be203..8300124 100644
+--- a/Content/Items/Misc/AutoSummoner.cs
++++ b/Content/Items/Misc/AutoSummoner.cs
+@@ -11,8 +11,6 @@ public class AutoSummoner : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.maxStack = 1;
+         Item.accessory = true;
+         Item.value = Item.sellPrice(0, 1);
+diff --git a/Content/Items/Misc/BattleCry.cs b/Content/Items/Misc/BattleCry.cs
+index 2f56111..5fd45e6 100644
+--- a/Content/Items/Misc/BattleCry.cs
++++ b/Content/Items/Misc/BattleCry.cs
+@@ -25,8 +25,6 @@ public override void SetStaticDefaults()
+     }
+     public override void SetDefaults()
+     {
+-        Item.width = 46;
+-        Item.height = 48;
+         Item.value = Item.sellPrice(0, 0, 2);
+         Item.rare = ItemRarityID.Orange;
+         Item.useAnimation = 30;
+@@ -173,7 +171,7 @@ void DeactivateOtherCry(bool isWar, Player player)
+     int RealFrame;
+     int RealFrameCounter;
+ 
+-    public override bool PreDrawInInventory(SpriteBatch spriteBatch, Vector2 position, Rectangle frame, Color drawColor, Color itemColor, Vector2 origin, float scale)
++    public override bool PreDrawInInventory(SpriteBatch spriteBatch, Vector2 position, Rectangle frame, Color drawColor, Color itemColor, Vector2 origin, float scale, SpriteEffects spriteEffects)
+     {
+         Player player = Main.LocalPlayer;
+         FargoPlayer modPlayer = player.FargoMutant();
+diff --git a/Content/Items/Misc/DeathFruit.cs b/Content/Items/Misc/DeathFruit.cs
+index ecb9c40..9a82ff9 100644
+--- a/Content/Items/Misc/DeathFruit.cs
++++ b/Content/Items/Misc/DeathFruit.cs
+@@ -17,8 +17,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Lime;
+         Item.useStyle = ItemUseStyleID.HoldUp;
+diff --git a/Content/Items/Misc/GizmoParts.cs b/Content/Items/Misc/GizmoParts.cs
+index 04c192c..257f140 100644
+--- a/Content/Items/Misc/GizmoParts.cs
++++ b/Content/Items/Misc/GizmoParts.cs
+@@ -10,7 +10,6 @@ public override void SetDefaults()
+     {
+         Item.rare = ItemRarityID.Blue;
+         Item.value = Item.buyPrice(silver: 10);
+-        Item.width = Item.height = 20;
+         Item.maxStack = 9999;
+         base.SetDefaults();
+     }
+diff --git a/Content/Items/Misc/HerbFertilizer.cs b/Content/Items/Misc/HerbFertilizer.cs
+index 7737389..6ea2866 100644
+--- a/Content/Items/Misc/HerbFertilizer.cs
++++ b/Content/Items/Misc/HerbFertilizer.cs
+@@ -17,8 +17,6 @@ public override void SetStaticDefaults()
+     }
+     public override void SetDefaults()
+     {
+-        Item.width = 16;
+-        Item.height = 16;
+ 
+         Item.maxStack = 9999;
+         Item.consumable = true;
+diff --git a/Content/Items/Misc/InstantResearch.cs b/Content/Items/Misc/InstantResearch.cs
+index 693cd6d..0d45b79 100644
+--- a/Content/Items/Misc/InstantResearch.cs
++++ b/Content/Items/Misc/InstantResearch.cs
+@@ -11,8 +11,6 @@ public class InstantResearch : ModItem
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.maxStack = 1;
+         Item.rare = ItemRarityID.Blue;
+         Item.useAnimation = 30;
+diff --git a/Content/Items/Misc/KohaCrystal.cs b/Content/Items/Misc/KohaCrystal.cs
+index 4e88080..94798f7 100644
+--- a/Content/Items/Misc/KohaCrystal.cs
++++ b/Content/Items/Misc/KohaCrystal.cs
+@@ -15,8 +15,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.useStyle = ItemUseStyleID.HoldUp;
+diff --git a/Content/Items/Misc/MapViewer.cs b/Content/Items/Misc/MapViewer.cs
+index e061efe..1475cd4 100644
+--- a/Content/Items/Misc/MapViewer.cs
++++ b/Content/Items/Misc/MapViewer.cs
+@@ -9,8 +9,6 @@ public class MapViewer : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.value = Item.sellPrice(0, 0, 2);
+         Item.rare = ItemRarityID.LightRed;
+         Item.useAnimation = 30;
+diff --git a/Content/Items/Misc/ModeToggles.cs b/Content/Items/Misc/ModeToggles.cs
+index 382767d..a575510 100644
+--- a/Content/Items/Misc/ModeToggles.cs
++++ b/Content/Items/Misc/ModeToggles.cs
+@@ -15,8 +15,6 @@ public class ModeToggle : ModItem
+     public override string Texture => "Fargowiltas/Content/Items/Misc/ModeToggle_0";
+     public override void SetDefaults()
+     {
+-        Item.width = 28;
+-        Item.height = 28;
+         Item.value = Item.buyPrice(silver: 1);
+         Item.rare = ItemRarityID.Blue;
+         Item.useAnimation = 20;
+@@ -144,7 +142,7 @@ public override void UpdateInventory(Player player)
+     }
+     */
+ 
+-    public override bool PreDrawInInventory(SpriteBatch spriteBatch, Vector2 position, Rectangle frame, Color drawColor, Color itemColor, Vector2 origin, float scale)
++    public override bool PreDrawInInventory(SpriteBatch spriteBatch, Vector2 position, Rectangle frame, Color drawColor, Color itemColor, Vector2 origin, float scale, SpriteEffects spriteEffects)
+     {
+         Texture2D texture = (Texture2D)ModContent.Request<Texture2D>($"Fargowiltas/Content/Items/Misc/ModeToggle_{Main.GameMode}");
+         spriteBatch.Draw(texture, position, frame, drawColor, 0, origin, scale, SpriteEffects.None, 0f);
+diff --git a/Content/Items/Misc/PortableSundial.cs b/Content/Items/Misc/PortableSundial.cs
+index 8b33174..92e952b 100644
+--- a/Content/Items/Misc/PortableSundial.cs
++++ b/Content/Items/Misc/PortableSundial.cs
+@@ -14,8 +14,6 @@ public class PortableSundial : ModItem
+     private static readonly MethodInfo SkipToTime_MethodInfo = typeof(Main).GetMethod("SkipToTime", FargoUtils.UniversalBindingFlags);
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.value = Item.sellPrice(0, 5);
+         Item.rare = ItemRarityID.Lime;
+         Item.useAnimation = 30;
+@@ -139,7 +137,7 @@ public override bool CanUseItem(Player player)
+         return base.UseItem(player);
+     }
+ 
+-    public override void PostDrawInInventory(SpriteBatch spriteBatch, Vector2 position, Rectangle frame, Color drawColor, Color itemColor, Vector2 origin, float scale)
++    public override void PostDrawInInventory(SpriteBatch spriteBatch, Vector2 position, Rectangle frame, Color drawColor, Color itemColor, Vector2 origin, float scale, SpriteEffects spriteEffects)
+     {
+         if (Main.sundialCooldown == 0)
+         {
+diff --git a/Content/Items/Misc/PotionCooler.cs b/Content/Items/Misc/PotionCooler.cs
+index 6f80500..6304768 100644
+--- a/Content/Items/Misc/PotionCooler.cs
++++ b/Content/Items/Misc/PotionCooler.cs
+@@ -35,8 +35,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.value = Item.buyPrice(gold: 1);
+         Item.rare = ItemRarityID.Green;
+         Item.useAnimation = 10;
+@@ -106,7 +104,7 @@ public override void ModifyTooltips(List<TooltipLine> tooltips)
+         base.ModifyTooltips(tooltips);
+     }
+ 
+-    public override bool PreDrawInInventory(SpriteBatch sb, Vector2 position, Rectangle frame, Color drawColor, Color itemColor, Vector2 origin, float scale)
++    public override bool PreDrawInInventory(SpriteBatch sb, Vector2 position, Rectangle frame, Color drawColor, Color itemColor, Vector2 origin, float scale, SpriteEffects spriteEffects)
+     {
+         Asset<Texture2D> texture = TextureAssets.Item[Type];
+         Rectangle drawFrame = texture.Frame(1, 2, 0, PotionBagSystem.AnyCompletedPotions ? 1 : 0);
+@@ -123,7 +121,7 @@ public override bool PreDrawInInventory(SpriteBatch sb, Vector2 position, Rectan
+     }
+ 
+     public float inputInterpolant;
+-    public override void PostDrawInInventory(SpriteBatch sb, Vector2 position, Rectangle frame, Color drawColor, Color itemColor, Vector2 origin, float scale)
++    public override void PostDrawInInventory(SpriteBatch sb, Vector2 position, Rectangle frame, Color drawColor, Color itemColor, Vector2 origin, float scale, SpriteEffects spriteEffects)
+     {
+         Item item = Main.mouseItem;
+         bool cantInput = item.IsAir || item.buffType == 0 || item.buffTime < 60 * 60 * 2 || item.ModItem is BaseSpawnBooster;
+diff --git a/Content/Items/Misc/PylonCleaner.cs b/Content/Items/Misc/PylonCleaner.cs
+index 843eaac..68dfe16 100644
+--- a/Content/Items/Misc/PylonCleaner.cs
++++ b/Content/Items/Misc/PylonCleaner.cs
+@@ -16,8 +16,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.maxStack = 9999;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Misc/SuperDummy.cs b/Content/Items/Misc/SuperDummy.cs
+index 2f5dc8a..3150eae 100644
+--- a/Content/Items/Misc/SuperDummy.cs
++++ b/Content/Items/Misc/SuperDummy.cs
+@@ -11,8 +11,6 @@ public class SuperDummy : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 30;
+         Item.useTime = 15;
+         Item.useAnimation = 15;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Misc/WarHorn.cs b/Content/Items/Misc/WarHorn.cs
+index 407f2bb..585e6b0 100644
+--- a/Content/Items/Misc/WarHorn.cs
++++ b/Content/Items/Misc/WarHorn.cs
+@@ -25,8 +25,6 @@ public override void SetStaticDefaults()
+     }
+     public override void SetDefaults()
+     {
+-        Item.width = 52;
+-        Item.height = 46;
+         Item.value = Item.sellPrice(0, 0, 5);
+         Item.rare = ItemRarityID.Pink;
+         Item.useAnimation = 30;
+@@ -178,7 +176,7 @@ void DeactivateOtherCry(bool isBattle, Player player)
+     int RealFrame;
+     int RealFrameCounter;
+ 
+-    public override bool PreDrawInInventory(SpriteBatch spriteBatch, Vector2 position, Rectangle frame, Color drawColor, Color itemColor, Vector2 origin, float scale)
++    public override bool PreDrawInInventory(SpriteBatch spriteBatch, Vector2 position, Rectangle frame, Color drawColor, Color itemColor, Vector2 origin, float scale, SpriteEffects spriteEffects)
+     {
+         Player player = Main.LocalPlayer;
+         FargoPlayer modPlayer = player.FargoMutant();
+diff --git a/Content/Items/Renewals/BaseRenewalItem.cs b/Content/Items/Renewals/BaseRenewalItem.cs
+index b868682..46d97b2 100644
+--- a/Content/Items/Renewals/BaseRenewalItem.cs
++++ b/Content/Items/Renewals/BaseRenewalItem.cs
+@@ -28,8 +28,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 26;
+         Item.maxStack = 9999;
+         Item.consumable = true;
+         Item.useStyle = ItemUseStyleID.Swing;
+diff --git a/Content/Items/Summons/Abom/Anemometer.cs b/Content/Items/Summons/Abom/Anemometer.cs
+index 93ae406..e7e84da 100644
+--- a/Content/Items/Summons/Abom/Anemometer.cs
++++ b/Content/Items/Summons/Abom/Anemometer.cs
+@@ -16,8 +16,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.value = Item.sellPrice(0, 0, 2);
+         Item.rare = ItemRarityID.Blue;
+diff --git a/Content/Items/Summons/Abom/BloodSushiPlatter.cs b/Content/Items/Summons/Abom/BloodSushiPlatter.cs
+index 3de0652..10ab303 100644
+--- a/Content/Items/Summons/Abom/BloodSushiPlatter.cs
++++ b/Content/Items/Summons/Abom/BloodSushiPlatter.cs
+@@ -21,8 +21,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.value = Item.sellPrice(0, 0, 2);
+         Item.rare = ItemRarityID.Blue;
+diff --git a/Content/Items/Summons/Abom/ForbiddenScarab.cs b/Content/Items/Summons/Abom/ForbiddenScarab.cs
+index 8c3a817..c1a4a66 100644
+--- a/Content/Items/Summons/Abom/ForbiddenScarab.cs
++++ b/Content/Items/Summons/Abom/ForbiddenScarab.cs
+@@ -19,8 +19,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 30;
+-        Item.height = 30;
+         Item.maxStack = 9999;
+         Item.value = Item.sellPrice(0, 0, 2);
+         Item.rare = ItemRarityID.Blue;
+diff --git a/Content/Items/Summons/Abom/MatsuriLantern.cs b/Content/Items/Summons/Abom/MatsuriLantern.cs
+index 4b03eb0..94a23a3 100644
+--- a/Content/Items/Summons/Abom/MatsuriLantern.cs
++++ b/Content/Items/Summons/Abom/MatsuriLantern.cs
+@@ -20,8 +20,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 1;
+         Item.value = Item.sellPrice(0, 0, 2);
+         Item.rare = ItemRarityID.Blue;
+diff --git a/Content/Items/Summons/Abom/PartyInvite.cs b/Content/Items/Summons/Abom/PartyInvite.cs
+index 27fbc18..26a6dfc 100644
+--- a/Content/Items/Summons/Abom/PartyInvite.cs
++++ b/Content/Items/Summons/Abom/PartyInvite.cs
+@@ -16,8 +16,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.value = Item.sellPrice(0, 0, 2);
+         Item.rare = ItemRarityID.Blue;
+diff --git a/Content/Items/Summons/Abom/PillarSummon.cs b/Content/Items/Summons/Abom/PillarSummon.cs
+index 9783a6d..6243ff8 100644
+--- a/Content/Items/Summons/Abom/PillarSummon.cs
++++ b/Content/Items/Summons/Abom/PillarSummon.cs
+@@ -18,8 +18,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.value = Item.sellPrice(0, 0, 2);
+         Item.rare = ItemRarityID.Cyan;
+diff --git a/Content/Items/Summons/Abom/RunawayProbe.cs b/Content/Items/Summons/Abom/RunawayProbe.cs
+index a75edfe..8fb0b63 100644
+--- a/Content/Items/Summons/Abom/RunawayProbe.cs
++++ b/Content/Items/Summons/Abom/RunawayProbe.cs
+@@ -15,8 +15,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.value = Item.sellPrice(0, 0, 2);
+         Item.rare = ItemRarityID.Blue;
+diff --git a/Content/Items/Summons/Abom/SlimyBarometer.cs b/Content/Items/Summons/Abom/SlimyBarometer.cs
+index f6545e2..cc5a9f1 100644
+--- a/Content/Items/Summons/Abom/SlimyBarometer.cs
++++ b/Content/Items/Summons/Abom/SlimyBarometer.cs
+@@ -15,8 +15,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.value = Item.sellPrice(0, 0, 2);
+         Item.rare = ItemRarityID.Blue;
+diff --git a/Content/Items/Summons/Abom/WeatherBalloon.cs b/Content/Items/Summons/Abom/WeatherBalloon.cs
+index a96db8b..29aec31 100644
+--- a/Content/Items/Summons/Abom/WeatherBalloon.cs
++++ b/Content/Items/Summons/Abom/WeatherBalloon.cs
+@@ -17,8 +17,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.value = Item.sellPrice(0, 0, 2);
+         Item.rare = ItemRarityID.Blue;
+diff --git a/Content/Items/Summons/BaseSpawnBooster.cs b/Content/Items/Summons/BaseSpawnBooster.cs
+index d35086b..5d04b0a 100644
+--- a/Content/Items/Summons/BaseSpawnBooster.cs
++++ b/Content/Items/Summons/BaseSpawnBooster.cs
+@@ -17,8 +17,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.value = Item.sellPrice(0, 0, 2);
+         Item.rare = ItemRarityID.Blue;
+diff --git a/Content/Items/Summons/BaseSummon.cs b/Content/Items/Summons/BaseSummon.cs
+index fde5024..95ce17e 100644
+--- a/Content/Items/Summons/BaseSummon.cs
++++ b/Content/Items/Summons/BaseSummon.cs
+@@ -28,8 +28,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.value = Item.sellPrice(0, 0, 2);
+         Item.rare = ItemRarityID.Blue;
+diff --git a/Content/Items/Summons/Mutant/FleshyDoll.cs b/Content/Items/Summons/Mutant/FleshyDoll.cs
+index 5e44e5c..a9b8385 100644
+--- a/Content/Items/Summons/Mutant/FleshyDoll.cs
++++ b/Content/Items/Summons/Mutant/FleshyDoll.cs
+@@ -16,8 +16,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.value = Item.sellPrice(0, 0, 2);
+         Item.rare = ItemRarityID.Blue;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerBee.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerBee.cs
+index 723cacd..0fc0cef 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerBee.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerBee.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerBetsy.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerBetsy.cs
+index 972795a..b692185 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerBetsy.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerBetsy.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerBrain.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerBrain.cs
+index f29c4fb..0f361ec 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerBrain.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerBrain.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerCultist.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerCultist.cs
+index 63fe172..0fb3e0c 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerCultist.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerCultist.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerDG.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerDG.cs
+index b491df0..ccebfa1 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerDG.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerDG.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerDarkMage.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerDarkMage.cs
+index 2c9959f..a61623f 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerDarkMage.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerDarkMage.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerDeer.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerDeer.cs
+index 023a0c0..378c7af 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerDeer.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerDeer.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerDestroy.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerDestroy.cs
+index 2c6bd6f..c4244d8 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerDestroy.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerDestroy.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerEmpress.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerEmpress.cs
+index 25fa9ec..9ed4f6b 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerEmpress.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerEmpress.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerEye.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerEye.cs
+index 461bcbf..998590e 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerEye.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerEye.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerFish.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerFish.cs
+index 51a92d8..4bb8765 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerFish.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerFish.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerGolem.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerGolem.cs
+index 7c3e54a..2728ba7 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerGolem.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerGolem.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerMoon.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerMoon.cs
+index 77b58c3..b9df379 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerMoon.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerMoon.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerPlant.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerPlant.cs
+index 0413b31..e3f8440 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerPlant.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerPlant.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerPrime.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerPrime.cs
+index 532fa61..9dc3103 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerPrime.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerPrime.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerQueenSlime.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerQueenSlime.cs
+index c367a41..64946e3 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerQueenSlime.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerQueenSlime.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerSkele.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerSkele.cs
+index 10eea46..73af76b 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerSkele.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerSkele.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerSlime.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerSlime.cs
+index c060562..a2c2acf 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerSlime.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerSlime.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerTwins.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerTwins.cs
+index 6ff7cad..4da9c93 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerTwins.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerTwins.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerWall.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerWall.cs
+index 8b474c2..b5082c7 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerWall.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerWall.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerWorm.cs b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerWorm.cs
+index f9ffc55..ea0c7f2 100644
+--- a/Content/Items/Summons/SwarmSummons/Energizers/EnergizerWorm.cs
++++ b/Content/Items/Summons/SwarmSummons/Energizers/EnergizerWorm.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Blue;
+         Item.value = 1000000;
+diff --git a/Content/Items/Summons/SwarmSummons/Overloader.cs b/Content/Items/Summons/SwarmSummons/Overloader.cs
+index 3720ed7..1fb024e 100644
+--- a/Content/Items/Summons/SwarmSummons/Overloader.cs
++++ b/Content/Items/Summons/SwarmSummons/Overloader.cs
+@@ -17,8 +17,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.rare = ItemRarityID.Green;
+     }
+diff --git a/Content/Items/Summons/SwarmSummons/SwarmSummonBase.cs b/Content/Items/Summons/SwarmSummons/SwarmSummonBase.cs
+index 0a39a2a..e5b585c 100644
+--- a/Content/Items/Summons/SwarmSummons/SwarmSummonBase.cs
++++ b/Content/Items/Summons/SwarmSummons/SwarmSummonBase.cs
+@@ -31,8 +31,6 @@ protected SwarmSummonBase(int npcType, string spawnMessageKey, int maxSpawn, int
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 100;
+         Item.value = 10000;
+         Item.rare = ItemRarityID.Blue;
+diff --git a/Content/Items/Tiles/ChestWizard.cs b/Content/Items/Tiles/ChestWizard.cs
+index 324b987..bd335b4 100644
+--- a/Content/Items/Tiles/ChestWizard.cs
++++ b/Content/Items/Tiles/ChestWizard.cs
+@@ -19,8 +19,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.useTurn = true;
+         Item.autoReuse = true;
+diff --git a/Content/Items/Tiles/CrucibleCosmos.cs b/Content/Items/Tiles/CrucibleCosmos.cs
+index ee6c21d..1cbbebc 100644
+--- a/Content/Items/Tiles/CrucibleCosmos.cs
++++ b/Content/Items/Tiles/CrucibleCosmos.cs
+@@ -28,8 +28,6 @@ public override void ModifyTooltips(List<TooltipLine> list)
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 28;
+-        Item.height = 14;
+         Item.rare = ItemRarityID.Red;
+         Item.maxStack = Item.CommonMaxStack;
+         Item.useTurn = true;
+@@ -131,9 +129,9 @@ public override void SetStaticDefaults()
+             ModContent.TileType<LuminiteOmniforgeTile>()
+             ];
+ 
+-        TileID.Sets.CountsAsHoneyForCrafting[Type] = true;
+-        TileID.Sets.CountsAsLavaForCrafting[Type] = true;
+-        TileID.Sets.CountsAsWaterForCrafting[Type] = true;
++        TileID.Sets.CountsAsLiquidForCrafting[Type][LiquidID.Honey] = true;
++        TileID.Sets.CountsAsLiquidForCrafting[Type][LiquidID.Lava] = true;
++        TileID.Sets.CountsAsLiquidForCrafting[Type][LiquidID.Water] = true;
+         #endregion
+ 
+         AnimationFrameHeight = 54;
+diff --git a/Content/Items/Tiles/DemonAltar.cs b/Content/Items/Tiles/DemonAltar.cs
+index c4795c3..020df60 100644
+--- a/Content/Items/Tiles/DemonAltar.cs
++++ b/Content/Items/Tiles/DemonAltar.cs
+@@ -10,8 +10,6 @@ public class DemonAltar : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 28;
+-        Item.height = 14;
+         Item.rare = ItemRarityID.Green;
+         Item.maxStack = 9999;
+         Item.useTurn = true;
+@@ -38,8 +36,6 @@ public class CrimsonAltar : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 28;
+-        Item.height = 14;
+         Item.rare = ItemRarityID.Green;
+         Item.maxStack = 9999;
+         Item.useTurn = true;
+diff --git a/Content/Items/Tiles/EchPainting.cs b/Content/Items/Tiles/EchPainting.cs
+index 6bf3841..651a4fb 100644
+--- a/Content/Items/Tiles/EchPainting.cs
++++ b/Content/Items/Tiles/EchPainting.cs
+@@ -7,8 +7,6 @@ public class EchPainting : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.useTurn = true;
+         Item.autoReuse = true;
+diff --git a/Content/Items/Tiles/ElementalAssembler.cs b/Content/Items/Tiles/ElementalAssembler.cs
+index 214afd3..e2a5fbf 100644
+--- a/Content/Items/Tiles/ElementalAssembler.cs
++++ b/Content/Items/Tiles/ElementalAssembler.cs
+@@ -17,8 +17,6 @@ public class ElementalAssembler : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 28;
+-        Item.height = 14;
+         Item.maxStack = Item.CommonMaxStack;
+         Item.useTurn = true;
+         Item.autoReuse = true;
+@@ -67,8 +65,8 @@ public override void SetStaticDefaults()
+ 
+         TileID.Sets.HasOutlines[Type] = true;
+         TileID.Sets.DisableSmartCursor[Type] = true;
+-        TileID.Sets.CountsAsHoneyForCrafting[Type] = true;
+-        TileID.Sets.CountsAsLavaForCrafting[Type] = true;
++        TileID.Sets.CountsAsLiquidForCrafting[Type][LiquidID.Honey] = true;
++        TileID.Sets.CountsAsLiquidForCrafting[Type][LiquidID.Lava] = true;
+ 
+         TileObjectData.newTile.CopyFrom(TileObjectData.Style3x3);
+         TileObjectData.newTile.Width = 4;
+diff --git a/Content/Items/Tiles/EnchantedTree.cs b/Content/Items/Tiles/EnchantedTree.cs
+index 2c8cd73..c1056ae 100644
+--- a/Content/Items/Tiles/EnchantedTree.cs
++++ b/Content/Items/Tiles/EnchantedTree.cs
+@@ -8,8 +8,6 @@ public class EnchantedTree : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 32;
+-        Item.height = 32;
+         Item.maxStack = 9999;
+         Item.useTurn = true;
+         Item.autoReuse = true;
+diff --git a/Content/Items/Tiles/GoldenDippingVat.cs b/Content/Items/Tiles/GoldenDippingVat.cs
+index 36300bf..4199808 100644
+--- a/Content/Items/Tiles/GoldenDippingVat.cs
++++ b/Content/Items/Tiles/GoldenDippingVat.cs
+@@ -15,8 +15,6 @@ public class GoldenDippingVat : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.useTurn = true;
+         Item.autoReuse = true;
+diff --git a/Content/Items/Tiles/LuminiteOmniforge.cs b/Content/Items/Tiles/LuminiteOmniforge.cs
+index 61a3ec3..9e4e939 100644
+--- a/Content/Items/Tiles/LuminiteOmniforge.cs
++++ b/Content/Items/Tiles/LuminiteOmniforge.cs
+@@ -18,8 +18,6 @@ public class LuminiteOmniforge : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 28;
+-        Item.height = 14;
+         Item.rare = ItemRarityID.Red;
+         Item.maxStack = Item.CommonMaxStack;
+         Item.useTurn = true;
+diff --git a/Content/Items/Tiles/MultitaskCenter.cs b/Content/Items/Tiles/MultitaskCenter.cs
+index 4bf7b5d..b04f95b 100644
+--- a/Content/Items/Tiles/MultitaskCenter.cs
++++ b/Content/Items/Tiles/MultitaskCenter.cs
+@@ -19,8 +19,6 @@ public class MultitaskCenter : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 28;
+-        Item.height = 14;
+         Item.maxStack = Item.CommonMaxStack;
+         Item.useTurn = true;
+         Item.autoReuse = true;
+@@ -90,7 +88,7 @@ public override void SetStaticDefaults()
+             TileID.Sinks,
+             TileID.Kegs
+             ];
+-        TileID.Sets.CountsAsWaterForCrafting[Type] = true;
++        TileID.Sets.CountsAsLiquidForCrafting[Type][LiquidID.Water] = true;
+         AnimationFrameHeight = 54;
+ 
+         glowTexture = ModContent.Request<Texture2D>(Texture + "_Glow");
+diff --git a/Content/Items/Tiles/MutantToilet.cs b/Content/Items/Tiles/MutantToilet.cs
+index 7f6f65c..afd237b 100644
+--- a/Content/Items/Tiles/MutantToilet.cs
++++ b/Content/Items/Tiles/MutantToilet.cs
+@@ -10,8 +10,6 @@ public override void SetDefaults()
+     {
+         Item.DefaultToPlaceableTile(ModContent.TileType<MutantToiletSheet>());
+         Item.maxStack = 9999;
+-        Item.width = 16;
+-        Item.height = 24;
+         Item.value = Item.sellPrice(1, 50);
+         Item.rare = ItemRarityID.Purple;
+     }
+diff --git a/Content/Items/Tiles/Omnistation.cs b/Content/Items/Tiles/Omnistation.cs
+index 59f59f0..47b4951 100644
+--- a/Content/Items/Tiles/Omnistation.cs
++++ b/Content/Items/Tiles/Omnistation.cs
+@@ -20,8 +20,6 @@ public BaseOmnistation(int bar)
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.useTurn = true;
+         Item.autoReuse = true;
+         Item.useAnimation = 15;
+diff --git a/Content/Items/Tiles/PurityTotem.cs b/Content/Items/Tiles/PurityTotem.cs
+index 00b5b0a..9e992ee 100644
+--- a/Content/Items/Tiles/PurityTotem.cs
++++ b/Content/Items/Tiles/PurityTotem.cs
+@@ -9,8 +9,6 @@ public class PurityTotem : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.useTurn = true;
+         Item.autoReuse = true;
+         Item.useAnimation = 15;
+diff --git a/Content/Items/Tiles/RegalStatue.cs b/Content/Items/Tiles/RegalStatue.cs
+index 1e378c7..eb66e1e 100644
+--- a/Content/Items/Tiles/RegalStatue.cs
++++ b/Content/Items/Tiles/RegalStatue.cs
+@@ -8,8 +8,6 @@ public class RegalStatue : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.useTurn = true;
+         Item.autoReuse = true;
+diff --git a/Content/Items/Tiles/Semistation.cs b/Content/Items/Tiles/Semistation.cs
+index 861b93a..d38fa70 100644
+--- a/Content/Items/Tiles/Semistation.cs
++++ b/Content/Items/Tiles/Semistation.cs
+@@ -12,8 +12,6 @@ public class Semistation : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.useTurn = true;
+         Item.autoReuse = true;
+         Item.useAnimation = 15;
+diff --git a/Content/Items/Tiles/WiresPainting.cs b/Content/Items/Tiles/WiresPainting.cs
+index 45d5e84..269b236 100644
+--- a/Content/Items/Tiles/WiresPainting.cs
++++ b/Content/Items/Tiles/WiresPainting.cs
+@@ -8,8 +8,6 @@ public class WiresPainting : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.useTurn = true;
+         Item.autoReuse = true;
+diff --git a/Content/Items/Tiles/WoodenToken.cs b/Content/Items/Tiles/WoodenToken.cs
+index 22e7daa..a07aa17 100644
+--- a/Content/Items/Tiles/WoodenToken.cs
++++ b/Content/Items/Tiles/WoodenToken.cs
+@@ -7,8 +7,6 @@ public class WoodenToken : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 20;
+-        Item.height = 20;
+         Item.maxStack = 9999;
+         Item.useTurn = true;
+         Item.autoReuse = true;
+diff --git a/Content/Items/Vanity/AbominationnBody.cs b/Content/Items/Vanity/AbominationnBody.cs
+index bf8ab9e..f73ba5b 100644
+--- a/Content/Items/Vanity/AbominationnBody.cs
++++ b/Content/Items/Vanity/AbominationnBody.cs
+@@ -8,8 +8,6 @@ public class AbominationnBody : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.vanity = true;
+         Item.rare = ItemRarityID.Blue;
+     }
+diff --git a/Content/Items/Vanity/AbominationnMask.cs b/Content/Items/Vanity/AbominationnMask.cs
+index 1def8a6..f09dfaf 100644
+--- a/Content/Items/Vanity/AbominationnMask.cs
++++ b/Content/Items/Vanity/AbominationnMask.cs
+@@ -8,8 +8,6 @@ public class AbominationnMask : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.rare = ItemRarityID.Blue;
+         Item.vanity = true;
+     }
+diff --git a/Content/Items/Vanity/AbominationnPants.cs b/Content/Items/Vanity/AbominationnPants.cs
+index b592f4a..4bd11f7 100644
+--- a/Content/Items/Vanity/AbominationnPants.cs
++++ b/Content/Items/Vanity/AbominationnPants.cs
+@@ -8,8 +8,6 @@ public class AbominationnPants : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.vanity = true;
+         Item.rare = ItemRarityID.Blue;
+     }
+diff --git a/Content/Items/Vanity/AbominationnScythe.cs b/Content/Items/Vanity/AbominationnScythe.cs
+index c856474..9079df5 100644
+--- a/Content/Items/Vanity/AbominationnScythe.cs
++++ b/Content/Items/Vanity/AbominationnScythe.cs
+@@ -8,8 +8,6 @@ public class AbominationnScythe : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.vanity = true;
+         Item.accessory = true;
+         Item.rare = ItemRarityID.Blue;
+diff --git a/Content/Items/Vanity/CrabSizedGlasses.cs b/Content/Items/Vanity/CrabSizedGlasses.cs
+index 379ae53..7e0c491 100644
+--- a/Content/Items/Vanity/CrabSizedGlasses.cs
++++ b/Content/Items/Vanity/CrabSizedGlasses.cs
+@@ -13,8 +13,6 @@ public override void SetDefaults()
+     {
+         Item.DefaultToVanitypet(ModContent.ProjectileType<CoolCrab>(), ModContent.BuffType<CoolCrabBuff>());
+         Item.rare = ItemRarityID.Green;
+-        Item.width = 20;
+-        Item.height = 40;
+         Item.value = Item.sellPrice(0, 0, 0, 10);
+     }
+ 
+diff --git a/Content/Items/Vanity/DevianttBody.cs b/Content/Items/Vanity/DevianttBody.cs
+index 578af9b..d6f70fc 100644
+--- a/Content/Items/Vanity/DevianttBody.cs
++++ b/Content/Items/Vanity/DevianttBody.cs
+@@ -8,8 +8,6 @@ public class DevianttBody : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.vanity = true;
+         Item.rare = ItemRarityID.Blue;
+     }
+diff --git a/Content/Items/Vanity/DevianttBow.cs b/Content/Items/Vanity/DevianttBow.cs
+index 13e3d95..10a2091 100644
+--- a/Content/Items/Vanity/DevianttBow.cs
++++ b/Content/Items/Vanity/DevianttBow.cs
+@@ -12,8 +12,6 @@ public class DevianttBow : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 50;
+-        Item.height = 40;
+         Item.rare = ItemRarityID.Blue;
+         Item.vanity = true;
+         Item.accessory = true;
+diff --git a/Content/Items/Vanity/DevianttMask.cs b/Content/Items/Vanity/DevianttMask.cs
+index be11834..def1429 100644
+--- a/Content/Items/Vanity/DevianttMask.cs
++++ b/Content/Items/Vanity/DevianttMask.cs
+@@ -17,8 +17,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.rare = ItemRarityID.Blue;
+         Item.vanity = true;
+     }
+diff --git a/Content/Items/Vanity/DevianttPants.cs b/Content/Items/Vanity/DevianttPants.cs
+index 0878398..c89d8db 100644
+--- a/Content/Items/Vanity/DevianttPants.cs
++++ b/Content/Items/Vanity/DevianttPants.cs
+@@ -8,8 +8,6 @@ public class DevianttPants : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.vanity = true;
+         Item.rare = ItemRarityID.Blue;
+     }
+diff --git a/Content/Items/Vanity/LumberHat.cs b/Content/Items/Vanity/LumberHat.cs
+index 326b5bb..731d404 100644
+--- a/Content/Items/Vanity/LumberHat.cs
++++ b/Content/Items/Vanity/LumberHat.cs
+@@ -13,8 +13,6 @@ public override void SetStaticDefaults()
+ 
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.rare = ItemRarityID.Blue;
+         Item.vanity = true;
+     }
+diff --git a/Content/Items/Vanity/LumberjackBody.cs b/Content/Items/Vanity/LumberjackBody.cs
+index 73c1f9b..717fc0d 100644
+--- a/Content/Items/Vanity/LumberjackBody.cs
++++ b/Content/Items/Vanity/LumberjackBody.cs
+@@ -8,8 +8,6 @@ public class LumberjackBody : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.vanity = true;
+         Item.rare = ItemRarityID.Blue;
+     }
+diff --git a/Content/Items/Vanity/LumberjackMask.cs b/Content/Items/Vanity/LumberjackMask.cs
+index 02edc5f..8eba38a 100644
+--- a/Content/Items/Vanity/LumberjackMask.cs
++++ b/Content/Items/Vanity/LumberjackMask.cs
+@@ -8,8 +8,6 @@ public class LumberjackMask : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.rare = ItemRarityID.Blue;
+         Item.vanity = true;
+     }
+diff --git a/Content/Items/Vanity/LumberjackPants.cs b/Content/Items/Vanity/LumberjackPants.cs
+index 191281c..6b0b8e8 100644
+--- a/Content/Items/Vanity/LumberjackPants.cs
++++ b/Content/Items/Vanity/LumberjackPants.cs
+@@ -8,8 +8,6 @@ public class LumberjackPants : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.vanity = true;
+         Item.rare = ItemRarityID.Blue;
+     }
+diff --git a/Content/Items/Vanity/MutantBody.cs b/Content/Items/Vanity/MutantBody.cs
+index 72eb161..39a87ac 100644
+--- a/Content/Items/Vanity/MutantBody.cs
++++ b/Content/Items/Vanity/MutantBody.cs
+@@ -8,8 +8,6 @@ public class MutantBody : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.vanity = true;
+         Item.rare = ItemRarityID.Blue;
+     }
+diff --git a/Content/Items/Vanity/MutantMask.cs b/Content/Items/Vanity/MutantMask.cs
+index a8dbee0..595e0cc 100644
+--- a/Content/Items/Vanity/MutantMask.cs
++++ b/Content/Items/Vanity/MutantMask.cs
+@@ -8,8 +8,6 @@ public class MutantMask : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.rare = ItemRarityID.Blue;
+         Item.vanity = true;
+     }
+diff --git a/Content/Items/Vanity/MutantPants.cs b/Content/Items/Vanity/MutantPants.cs
+index be8c457..55de931 100644
+--- a/Content/Items/Vanity/MutantPants.cs
++++ b/Content/Items/Vanity/MutantPants.cs
+@@ -8,8 +8,6 @@ public class MutantPants : ModItem
+ {
+     public override void SetDefaults()
+     {
+-        Item.width = 18;
+-        Item.height = 18;
+         Item.vanity = true;
+         Item.rare = ItemRarityID.Blue;
+     }
+diff --git a/Content/Items/Weapons/LumberJaxe.cs b/Content/Items/Weapons/LumberJaxe.cs
+index 9bae040..49a1236 100644
+--- a/Content/Items/Weapons/LumberJaxe.cs
++++ b/Content/Items/Weapons/LumberJaxe.cs
+@@ -14,8 +14,6 @@ public override void SetDefaults()
+     {
+         Item.damage = 15;
+         Item.DamageType = DamageClass.Melee;
+-        Item.width = 40;
+-        Item.height = 40;
+         Item.useTime = 15; //this is tool speed
+         Item.useAnimation = 30; //this is swing speed
+         Item.axe = 75 / 5;
+diff --git a/FargowiltasILEdits.cs b/FargowiltasILEdits.cs
+index dfa0f4a..fb91f41 100644
+--- a/FargowiltasILEdits.cs
++++ b/FargowiltasILEdits.cs
+@@ -4,6 +4,7 @@
+ using MonoMod.Cil;
+ using System;
+ using Terraria;
++using Terraria.ID;
+ using Terraria.ModLoader;
+ 
+ namespace Fargowiltas;
+@@ -12,71 +13,22 @@ internal abstract class ILEditUtils_Mutant : ModSystem
+ {
+ 
+ }
+-internal sealed class Main_DoDraw_UpdateCameraPosition_ILEdit : ILEditUtils_Mutant
++/// <summary>
++/// Turns off the scope view of the Sniper Rifle and/or of the scope accessories, depending on the client config.
++/// 1.4.5 moved this out of the camera code into Player.GetPanControlValues, which ends with this hook.
++/// </summary>
++internal sealed class ScopeViewPlayer : ModPlayer
+ {
+-    public override void OnModLoad() => IL_Main.DoDraw_UpdateCameraPosition += DoDraw_UpdateCameraPosition_IL;
+-
+-    public static void DoDraw_UpdateCameraPosition_IL(ILContext context)
++    public override void ModifyZoom(ref float panFactor, ref bool needsMouseRight)
+     {
+-        ILCursor cursor = new(context);
+-        if (!cursor.TryGotoNext(MoveType.After, i => i.MatchStloc(17)))
+-        {
+-            Fargowiltas.Instance.Logger.Warn("Rifle scope view edit failure on MatchStloc(17)");
+-            MonoModHooks.DumpIL(ModContent.GetInstance<Fargowiltas>(), context);
+-            return;
+-        }
+-        if (!cursor.TryGotoNext(MoveType.After, i => i.MatchLdfld<Player>("scope")))
+-        {
+-            Fargowiltas.Instance.Logger.Warn("Rifle scope view edit failure on MatchLdfld<Player>('scope')");
+-            MonoModHooks.DumpIL(ModContent.GetInstance<Fargowiltas>(), context);
++        ScopedBinocularViews view = FargoClientConfig.Instance.DisableAllScopeView;
++        bool holdsSniper = Player.HeldItem.type == ItemID.SniperRifle;
++        if (view == ScopedBinocularViews.AllEnabled || Player.HeldItem.type == ItemID.Binoculars || (!holdsSniper && !Player.scope))
+             return;
+-        }
+-        cursor.EmitDelegate(() => FargoClientConfig.Instance.DisableAllScopeView == ScopedBinocularViews.AllEnabled);
+-        cursor.EmitAnd();
+ 
+-        if (!cursor.TryGotoNext(MoveType.After, i => i.MatchLdcI4(Convert.ToInt32(0x4E6)))) // ItemID.SniperRifle : 1254
+-        {
+-            Fargowiltas.Instance.Logger.Warn("Rifle scope view edit failure on MatchLdcI4(Convert.ToInt32(0x4E6))");
+-            MonoModHooks.DumpIL(ModContent.GetInstance<Fargowiltas>(), context);
+-            return;
+-        }
+-        cursor.EmitDelegate((int targetValue) => FargoClientConfig.Instance.DisableAllScopeView is ScopedBinocularViews.AllDisabled or ScopedBinocularViews.SniperRifleScopeDisabled ? -1 : targetValue);
+-
+-        if (!cursor.TryGotoNext(MoveType.After, i => i.MatchLdfld<Player>("scope")))
+-        {
+-            Fargowiltas.Instance.Logger.Warn("Rifle scope view edit failure on MatchLdfld<Player>('scope') 2");
+-            MonoModHooks.DumpIL(ModContent.GetInstance<Fargowiltas>(), context);
+-            return;
+-        }
+-        cursor.EmitDelegate(() => FargoClientConfig.Instance.DisableAllScopeView is ScopedBinocularViews.AllEnabled or ScopedBinocularViews.SniperRifleScopeDisabled);
+-        cursor.EmitAnd();
+-
+-        if (!cursor.TryGotoNext(MoveType.After, i => i.MatchLdsfld<Main>("mouseRight")))
+-        {
+-            Fargowiltas.Instance.Logger.Warn("Rifle scope view edit failure on MatchLdsfld<Main>('mouseRight') ");
+-            MonoModHooks.DumpIL(ModContent.GetInstance<Fargowiltas>(), context);
+-            return;
+-        }
+-        cursor.EmitDelegate(() => FargoClientConfig.Instance.DisableAllScopeView == ScopedBinocularViews.AllEnabled);
+-        cursor.EmitAnd();
+-
+-        if (!cursor.TryGotoNext(MoveType.After, i => i.MatchLdsfld<Main>("mouseRight")))
+-        {
+-            Fargowiltas.Instance.Logger.Warn("Rifle scope view edit failure on MatchLdsfld<Main>('mouseRight') ");
+-            MonoModHooks.DumpIL(ModContent.GetInstance<Fargowiltas>(), context);
+-            return;
+-        }
+-        cursor.EmitDelegate(() => FargoClientConfig.Instance.DisableAllScopeView is ScopedBinocularViews.AllEnabled or ScopedBinocularViews.RifleScopeAccessoryDisabled);
+-        cursor.EmitAnd();
+-
+-        if (!cursor.TryGotoNext(MoveType.After, i => i.MatchLdsfld<Main>("mouseRight")))
+-        {
+-            Fargowiltas.Instance.Logger.Warn("Rifle scope view edit failure on MatchLdsfld<Main>('mouseRight') ");
+-            MonoModHooks.DumpIL(ModContent.GetInstance<Fargowiltas>(), context);
+-            return;
+-        }
+-        cursor.EmitDelegate(() => FargoClientConfig.Instance.DisableAllScopeView is ScopedBinocularViews.AllEnabled or ScopedBinocularViews.SniperRifleScopeDisabled);
+-        cursor.EmitAnd();
++        bool sniper = holdsSniper && view is not (ScopedBinocularViews.AllDisabled or ScopedBinocularViews.SniperRifleScopeDisabled);
++        bool accessory = Player.scope && view is not (ScopedBinocularViews.AllDisabled or ScopedBinocularViews.RifleScopeAccessoryDisabled);
++        panFactor = sniper && accessory ? 0.8f : sniper ? 2f / 3f : accessory ? 0.5f : -1f;
+     }
+ }
+ /// <summary>

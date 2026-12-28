@@ -1,0 +1,5 @@
+displayName = Mod Check
+author = test helper
+version = 1.0
+side = Client
+buildIgnore = *.cs
