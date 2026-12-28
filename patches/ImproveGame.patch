@@ -22771,3 +22771,25 @@ Xw|k%>%FtoYN%^;P`fmpR2YcWj7B4p{
 literal 0
 HcmV?d00001
 
+diff --git a/Content/Tiles/TEAutofisher.cs b/Content/Tiles/TEAutofisher.cs
+index 8e4c2382c82a404e0f03f3c2a5346b158113312d..b0a83ace7a9eb453051e62476355f19240c6471c 100644
+--- a/Content/Tiles/TEAutofisher.cs
++++ b/Content/Tiles/TEAutofisher.cs
+@@ -379,6 +379,8 @@ public class TEAutofisher : ModTileEntity
+             tileCounter.FargosFountainSupport(_disguisedPlayer);
+ 
+             // AssemblyPublicizer 使得 FishingCheck_RollItemDrop 可以直接访问
++            // 1.4.5 reads the attempt and the biome from this shared context, which only a real bobber fills in
++            _disguisedProjectile.PrepareFishingContext(Projectile._context, fisher);
+             _disguisedProjectile.FishingCheck_RollItemDrop(ref fisher);
+ 
+             var sonar = new AdvancedPopupRequest();
+@@ -520,6 +522,8 @@ public class TEAutofisher : ModTileEntity
+             fisher.heightLevel = 4;
+         }
+ 
++        // 1.4.5 decides junk before the roll
++        fisher.junk = Main.rand.Next(50) > fisher.fishingLevel && Main.rand.Next(50) > fisher.fishingLevel && fisher.waterTilesCount < fisher.waterNeededToFish;
+         FishingCheck_RollDropLevels(player, fisher.fishingLevel, out fisher.common, out fisher.uncommon,
+             out fisher.rare, out fisher.veryrare, out fisher.legendary, out fisher.crate);
+         // FishingCheck_ProbeForQuestFish(ref fisher);
