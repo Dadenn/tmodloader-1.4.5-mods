@@ -2,7 +2,14 @@
 
 Unofficial rebuilds of 8 mods so they run on the tModLoader 1.4.5-dev beta. All credit goes to the original authors; please don't report problems with these builds to them. When an author releases an official 1.4.5 version, use that instead.
 
-**Install:** close the game, copy the files from `Mods/` into `Documents\My Games\Terraria\tModLoader-dev\Mods`, start the game and turn them on. Magic Storage needs SerousCommonLib, and MSStarterBag needs Magic Storage.
+**First, switch tModLoader to the 1.4.5 beta in Steam:**
+
+1. In Steam, right-click **tModLoader** and choose **Properties**.
+2. Open **Betas** (it may be called **Game Versions & Betas**).
+3. In the private beta / access code box, type `iamacontributor` (one word, no spaces) and confirm.
+4. Pick **1.4.5-dev** and let Steam finish updating.
+
+**Then install the mods:** close the game, copy the files from `Mods/` into `Documents\My Games\Terraria\tModLoader-dev\Mods`, start the game and turn them on. Magic Storage needs SerousCommonLib, and MSStarterBag needs Magic Storage.
 
 | Mod | Original source | Starting commit | Licence |
 |---|---|---|---|
