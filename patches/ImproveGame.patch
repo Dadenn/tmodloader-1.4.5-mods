@@ -287,6 +287,39 @@ index 7b6fad82e9a4e04cb5a959b2ecf49fdbb5ad54d3..fd0c8de87508521dd503a394227f427e
                      if (chest.maxItems <= itemIndex)
                          itemIndex -= chest.maxItems;
                      else
+diff --git a/Common/ModSystems/ItemUseCheck.cs b/Common/ModSystems/ItemUseCheck.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..7c2e3d92a35dfb10fb353debc64d4d81209c0dae
+--- /dev/null
++++ b/Common/ModSystems/ItemUseCheck.cs
+@@ -0,0 +1,27 @@
++namespace ImproveGame.Common.ModSystems;
++
++/// <summary>
++/// 1.4.5 also calls CanUseItem to ask "would this item be usable?", several times on a click and every frame
++/// while the button is held. Items that do something in CanUseItem must skip that while <see cref="OnlyChecking"/> is true.
++/// </summary>
++public class ItemUseCheck : ModSystem
++{
++    public static bool OnlyChecking { get; private set; }
++
++    public override void Load()
++    {
++        On_Player.ItemCheck_CanUse += (orig, player, item, ignoreCursed) =>
++        {
++            bool old = OnlyChecking;
++            OnlyChecking = true;
++            try
++            {
++                return orig(player, item, ignoreCursed);
++            }
++            finally
++            {
++                OnlyChecking = old;
++            }
++        };
++    }
++}
 diff --git a/Common/ModSystems/ModdedMaterialsCrafting.cs b/Common/ModSystems/ModdedMaterialsCrafting.cs
 new file mode 100644
 index 0000000000000000000000000000000000000000..a325e5c0e31552d4e9385b47b210ea2066f85473
@@ -419,6 +452,54 @@ index 40cb37c1b16c45cf5d2c90b75687a79b0e906bad..3a841f4c8ddf05e61f4e8c7048a10359
          }
          public override void Load()
          {
+diff --git a/Content/Items/DetectorDrone.cs b/Content/Items/DetectorDrone.cs
+index afba7ee2bdadd4a4163518fbcc4d19912eaaf513..10fed9b98284426899f4691815d1b49897eb5b52 100644
+--- a/Content/Items/DetectorDrone.cs
++++ b/Content/Items/DetectorDrone.cs
+@@ -57,7 +57,7 @@ public class DetectorDrone : ModItem, IConditionItem
+ 
+     public override bool CanUseItem(Player player)
+     {
+-        if (Main.myPlayer != player.whoAmI || player.ownedProjectileCounts[Item.shoot] <= 0)
++        if (ItemUseCheck.OnlyChecking || Main.myPlayer != player.whoAmI || player.ownedProjectileCounts[Item.shoot] <= 0)
+             return true;
+ 
+         for (int i = 0; i < Main.maxProjectiles; i++)
+diff --git a/Content/Items/SelectorItem.cs b/Content/Items/SelectorItem.cs
+index 158b11189589c95c555f71f08efc027d4d75e9ae..9020c2f809a0e1166ca2cce847ac219240419c46 100644
+--- a/Content/Items/SelectorItem.cs
++++ b/Content/Items/SelectorItem.cs
+@@ -1,4 +1,5 @@
+ ﻿using ImproveGame.Common;
++using ImproveGame.Common.ModSystems;
+ using ImproveGame.Content.Packets;
+ using ImproveGame.Core;
+ using System.Collections;
+@@ -53,6 +54,9 @@ public abstract class SelectorItem : ModItem
+ 
+     public override bool CanUseItem(Player player)
+     {
++        if (ItemUseCheck.OnlyChecking)
++            return true;
++
+         bool flag = StartUseItem(player);
+         _syncRunner.StopAll();
+         if (player.itemAnimationMax != 0)
+diff --git a/Content/Items/SpaceWand.cs b/Content/Items/SpaceWand.cs
+index a72b93e1c4c02506c46e704b52cd093f196311f3..ebf4536ef0e09c63c2a73a211ad6480f5a6c8856 100644
+--- a/Content/Items/SpaceWand.cs
++++ b/Content/Items/SpaceWand.cs
+@@ -91,6 +91,10 @@ public partial class SpaceWand : ModItem, IMarqueeItem, IConditionItem
+ 
+                 if (count > 0)
+                 {
++                    // Only a real click may set the starting point, or the selection can't be dragged
++                    if (ItemUseCheck.OnlyChecking)
++                        return true;
++
+                     if (Main.myPlayer == player.whoAmI)
+                         MyUtils.ItemRotation(player);
+                     _syncRunner.StopAll();
 diff --git a/Content/Projectiles/GlobeProjBase.cs b/Content/Projectiles/GlobeProjBase.cs
 index 3931fb45d0ac6f1f51b71621b161268559b62822..0f33f557e2db890c021a191e5251f09fd9b1697d 100644
 --- a/Content/Projectiles/GlobeProjBase.cs

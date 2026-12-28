@@ -44,4 +44,12 @@ The version number is still 1.8.3.1, so if you downloaded it earlier, download i
 - On servers, right-clicking the last item out of a fishing machine slot now really removes it.
 - Crafting with materials in Extreme Storage, the Big Backpack and the potion and banner bags uses them up. Before, it was free in single player and refused on servers. The banner bag was not tested.
 
+**28 December 2026, third ImproveGame fix**
+
+The version number is still 1.8.3.1, so download it again if you have an earlier copy.
+
+- The Wand of Space can be dragged open again. Before, it only ever placed one tile. All shapes were tested in single player and on a private server; cancelling a drag with right-click was not tested.
+- The Explorer Drone no longer disappears if you hold the button a moment too long.
+- The other drag wands (Wand of Construction, Magick Wand and similar) start once per use instead of many times per click.
+
 Everyone who plays together needs the same versions. Usable items were tested on a private server and the main Fargowiltas fixes also in single player.
