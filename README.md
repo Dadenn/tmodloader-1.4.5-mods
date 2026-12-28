@@ -33,6 +33,15 @@ Beyond the 1.4.5 update, Fargowiltas has 23 extra trades for new 1.4.5 boss bag,
 **28 December 2026, multiplayer fixes**
 
 - Fargowiltas 3.4.0.1: Instahouse, long bridges and tracks, obsidian bridges, Galactic Reformer, spawn-boosting items and Map Viewer work on servers; Supreme Renewals no longer freeze the game. Betsy Egg crystals and disarming bombs were also changed, but not tested. Universal Collapse still does not fully work on servers.
-- ImproveGame 1.8.3.1: a globe that finds nothing should give itself back on servers (not tested); the fishing machine (Autofisher) catches fish again, tested in single player and on a private server. If you downloaded it earlier, download it again: the version number is the same.
+- ImproveGame 1.8.3.1: a globe that finds nothing should give itself back on servers (not tested); the fishing machine (Autofisher) catches fish again, tested in single player and on a private server.
+
+**28 December 2026, second ImproveGame fix**
+
+The version number is still 1.8.3.1, so if you downloaded it earlier, download it again.
+
+- Pointing at a filled slot in the fishing machine, Quick Shimmer or Open Bag window no longer stops the menus from drawing.
+- The open fishing machine window shows new catches in single player, and it no longer overlaps the 1.4.5 crafting window.
+- On servers, right-clicking the last item out of a fishing machine slot now really removes it.
+- Crafting with materials in Extreme Storage, the Big Backpack and the potion and banner bags uses them up. Before, it was free in single player and refused on servers. The banner bag was not tested.
 
 Everyone who plays together needs the same versions. Usable items were tested on a private server and the main Fargowiltas fixes also in single player.

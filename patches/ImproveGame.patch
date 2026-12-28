@@ -251,7 +251,7 @@ literal 0
 HcmV?d00001
 
 diff --git a/Common/Configs/Elements/ThemeColorElement.cs b/Common/Configs/Elements/ThemeColorElement.cs
-index 0159317..33e4842 100644
+index 01593179083b36b1be82f44dcd7dda199641a06c..33e4842a380033fec384bb2c7717638cc76dd46d 100644
 --- a/Common/Configs/Elements/ThemeColorElement.cs
 +++ b/Common/Configs/Elements/ThemeColorElement.cs
 @@ -132,8 +132,8 @@ public class ThemeColorElement : EnumElement
@@ -265,8 +265,111 @@ index 0159317..33e4842 100644
      }
  
      public override void ScrollWheel(UIScrollWheelEvent evt)
+diff --git a/Common/ModSystems/ExtremeStorageCore.cs b/Common/ModSystems/ExtremeStorageCore.cs
+index 7b6fad82e9a4e04cb5a959b2ecf49fdbb5ad54d3..fd0c8de87508521dd503a394227f427e2965477c 100644
+--- a/Common/ModSystems/ExtremeStorageCore.cs
++++ b/Common/ModSystems/ExtremeStorageCore.cs
+@@ -152,6 +152,8 @@ public class StorageMaterialConsumer : ModPlayer
+             ExtremeStorageGUI.CurrentGroup is not ItemGroup.Setting)
+         {
+             var chests = ExtremeStorageGUI.FindChestsWithCurrentGroup();
++            // The game already counts these itself (open chest, nearby chests), don't count them twice
++            chests.RemoveAll(i => Recipe._recipeChests.Contains(Main.chest[i]));
+ 
+             // 建立物品列表
+             var itemList = new List<Item>();
+@@ -165,7 +167,7 @@ public class StorageMaterialConsumer : ModPlayer
+                 for (int n = 0; n < chestCount; n++)
+                 {
+                     int idx = chests[n];
+-                    if (!Main.chest.IndexInRange(index) || Main.chest[index] is not { } chest) continue;
++                    if (!Main.chest.IndexInRange(idx) || Main.chest[idx] is not { } chest) continue;
+                     if (chest.maxItems <= itemIndex)
+                         itemIndex -= chest.maxItems;
+                     else
+diff --git a/Common/ModSystems/ModdedMaterialsCrafting.cs b/Common/ModSystems/ModdedMaterialsCrafting.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a325e5c0e31552d4e9385b47b210ea2066f85473
+--- /dev/null
++++ b/Common/ModSystems/ModdedMaterialsCrafting.cs
+@@ -0,0 +1,75 @@
++using MonoMod.RuntimeDetour;
++using System.Reflection;
++
++namespace ImproveGame.Common.ModSystems;
++
++/// <summary>
++/// The 1.4.5 crafting code counts the items given by <see cref="ModPlayer.AddMaterialsForCrafting"/> as owned,
++/// but never takes anything out of them: single player crafted for free, and servers refused the craft.
++/// This takes the missing amount out of those items.
++/// </summary>
++public class ModdedMaterialsCrafting : ModSystem
++{
++    private delegate int ConsumeOrig(Recipe.RequiredItemEntry req, List<Chest> chests, List<Item> consumedItems, bool fromChests);
++    private delegate bool CanCraftOrig(Recipe.RequiredItemEntry req, List<Chest> chests);
++
++    public override void Load()
++    {
++        const BindingFlags flags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
++        MonoModHooks.Add(typeof(CraftingRequests).GetMethod("Consume", flags), Consume);
++        MonoModHooks.Add(typeof(CraftingRequests).GetMethod("CanCraftLocally", flags), CanCraftLocally);
++    }
++
++    private static bool Accessible(Chest chest) => chest.bankChest || chest.index == Main.LocalPlayer.chest;
++
++    private static int Consume(ConsumeOrig orig, Recipe.RequiredItemEntry req, List<Chest> chests, List<Item> consumedItems, bool fromChests)
++    {
++        // Clients may only take from the chest they have open; other chests go through the server
++        if (Main.netMode is NetmodeID.MultiplayerClient && fromChests)
++            chests = chests.FindAll(Accessible);
++
++        int left = orig(req, chests, consumedItems, fromChests);
++        if (left <= 0 || Main.netMode is NetmodeID.Server)
++            return left;
++
++        foreach (var (items, onConsumed) in PlayerLoader.GetModdedCraftingMaterials(Main.LocalPlayer))
++        {
++            int index = -1;
++            foreach (var item in items)
++            {
++                index++;
++                if (item is null || item.IsAir || !req.Matches(item.type))
++                    continue;
++
++                int taken = Math.Min(left, item.stack);
++                var used = item.Clone();
++                used.stack = taken;
++                consumedItems?.Add(used);
++
++                item.stack -= taken;
++                left -= taken;
++                if (item.stack <= 0)
++                    item.TurnToAir();
++                onConsumed?.Invoke(item, index);
++
++                if (left <= 0)
++                    return 0;
++            }
++        }
++
++        return left;
++    }
++
++    private static bool CanCraftLocally(CanCraftOrig orig, Recipe.RequiredItemEntry req, List<Chest> chests)
++    {
++        if (orig(req, chests))
++            return true;
++
++        long count = Main.LocalPlayer.inventory.Take(58).Where(i => req.Matches(i.type)).Sum(i => (long)i.stack);
++        foreach (var chest in chests.Where(Accessible))
++            count += chest.item.Take(chest.maxItems).Where(i => req.Matches(i.type)).Sum(i => (long)i.stack);
++        foreach (var (items, _) in PlayerLoader.GetModdedCraftingMaterials(Main.LocalPlayer))
++            count += items.Where(i => i is not null && !i.IsAir && req.Matches(i.type)).Sum(i => (long)i.stack);
++        return count >= req.stack;
++    }
++}
 diff --git a/Content/Functions/MinorPatches.cs b/Content/Functions/MinorPatches.cs
-index 8853313..83397db 100644
+index 88533135b2d14f54b6fbd70d8221e9ad473c22a3..83397dbaba764ded47920ab7689546a54cb15290 100644
 --- a/Content/Functions/MinorPatches.cs
 +++ b/Content/Functions/MinorPatches.cs
 @@ -1073,7 +1073,7 @@ public class MinorPatches : ModSystem
@@ -279,7 +382,7 @@ index 8853313..83397db 100644
              MyUtils.ILMatchLog(nameof(TweakDrawCountInventory), il);
              return;
 diff --git a/Content/Items/CreateWand.BuildingRegisterSystem.cs b/Content/Items/CreateWand.BuildingRegisterSystem.cs
-index 40cb37c..3a841f4 100644
+index 40cb37c1b16c45cf5d2c90b75687a79b0e906bad..3a841f4c8ddf05e61f4e8c7048a1035978b6e78d 100644
 --- a/Content/Items/CreateWand.BuildingRegisterSystem.cs
 +++ b/Content/Items/CreateWand.BuildingRegisterSystem.cs
 @@ -14,22 +14,18 @@ public partial class CreateWand
@@ -317,7 +420,7 @@ index 40cb37c..3a841f4 100644
          public override void Load()
          {
 diff --git a/Content/Projectiles/GlobeProjBase.cs b/Content/Projectiles/GlobeProjBase.cs
-index 3931fb4..0f33f55 100644
+index 3931fb45d0ac6f1f51b71621b161268559b62822..0f33f557e2db890c021a191e5251f09fd9b1697d 100644
 --- a/Content/Projectiles/GlobeProjBase.cs
 +++ b/Content/Projectiles/GlobeProjBase.cs
 @@ -105,7 +105,7 @@ public abstract class GlobeProjBase(Color mainColor) : ModProjectile
@@ -329,8 +432,39 @@ index 3931fb4..0f33f55 100644
  
              if (Projectile.ai[2] < 0)
              {
+diff --git a/Content/Tiles/TEAutofisher.cs b/Content/Tiles/TEAutofisher.cs
+index 8e4c2382c82a404e0f03f3c2a5346b158113312d..950864577e7cab124418010fb99cf0e3061febd0 100644
+--- a/Content/Tiles/TEAutofisher.cs
++++ b/Content/Tiles/TEAutofisher.cs
+@@ -379,6 +379,8 @@ public class TEAutofisher : ModTileEntity
+             tileCounter.FargosFountainSupport(_disguisedPlayer);
+ 
+             // AssemblyPublicizer 使得 FishingCheck_RollItemDrop 可以直接访问
++            // 1.4.5 reads the attempt and the biome from this shared context, which only a real bobber fills in
++            _disguisedProjectile.PrepareFishingContext(Projectile._context, fisher);
+             _disguisedProjectile.FishingCheck_RollItemDrop(ref fisher);
+ 
+             var sonar = new AdvancedPopupRequest();
+@@ -520,6 +522,8 @@ public class TEAutofisher : ModTileEntity
+             fisher.heightLevel = 4;
+         }
+ 
++        // 1.4.5 decides junk before the roll
++        fisher.junk = Main.rand.Next(50) > fisher.fishingLevel && Main.rand.Next(50) > fisher.fishingLevel && fisher.waterTilesCount < fisher.waterNeededToFish;
+         FishingCheck_RollDropLevels(player, fisher.fishingLevel, out fisher.common, out fisher.uncommon,
+             out fisher.rare, out fisher.veryrare, out fisher.legendary, out fisher.crate);
+         // FishingCheck_ProbeForQuestFish(ref fisher);
+@@ -658,6 +662,8 @@ public class TEAutofisher : ModTileEntity
+         }
+ 
+         DirectAddItemToStorage(item);
++        if (Main.netMode is NetmodeID.SinglePlayer) // servers send a packet for this, single player has to refresh the open window itself
++            UISystem.Instance.AutofisherGUI?.RefreshItems();
+ 
+         // 必须是消耗了，也就是真的能存 | TryConsumeBait返回true表示鱼饵消耗了
+         if (item.stack != oldStack)
 diff --git a/Helpers/MyUtils.cs b/Helpers/MyUtils.cs
-index cdfb19b..c82343e 100644
+index cdfb19bd390d6add5789e6c177f22d50ef2612bb..c82343e27835828671974aa9f6fdc962bd32f62a 100644
 --- a/Helpers/MyUtils.cs
 +++ b/Helpers/MyUtils.cs
 @@ -1048,6 +1048,12 @@ partial class MyUtils
@@ -348,7 +482,7 @@ index cdfb19b..c82343e 100644
  
 diff --git a/ModAsset.g.cs b/ModAsset.g.cs
 new file mode 100644
-index 0000000..ac0e96a
+index 0000000000000000000000000000000000000000..ac0e96a471e921272f3f958aad49c93e45afc300
 --- /dev/null
 +++ b/ModAsset.g.cs
 @@ -0,0 +1,1236 @@
@@ -1590,7 +1724,7 @@ index 0000000..ac0e96a
 +}
 diff --git a/MvvmGenerated.cs b/MvvmGenerated.cs
 new file mode 100644
-index 0000000..61cb568
+index 0000000000000000000000000000000000000000..61cb568cf3a39ea54253e12a41138631b6b7eaad
 --- /dev/null
 +++ b/MvvmGenerated.cs
 @@ -0,0 +1,74 @@
@@ -1669,7 +1803,7 @@ index 0000000..61cb568
 +    }
 +}
 diff --git a/UI/AmmoChainPanel/ChainEditPage/ColorGrids.cs b/UI/AmmoChainPanel/ChainEditPage/ColorGrids.cs
-index 378eb68..60f369d 100644
+index 378eb6875f24d13de429c0fbd7c8ed122bfd14cc..60f369d227ed59e0699bbb286140dbc6a977ea37 100644
 --- a/UI/AmmoChainPanel/ChainEditPage/ColorGrids.cs
 +++ b/UI/AmmoChainPanel/ChainEditPage/ColorGrids.cs
 @@ -107,7 +107,7 @@ public abstract class BaseColorGrid : TimerView
@@ -1682,7 +1816,7 @@ index 378eb68..60f369d 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UI/AmmoChainPanel/ChainEditPage/IconElement.cs b/UI/AmmoChainPanel/ChainEditPage/IconElement.cs
-index 90e5a85..5c0701b 100644
+index 90e5a85411d4955a296845c97d6f308a6d07e866..5c0701b4787d70fc8fb6804885d495c3d915a59f 100644
 --- a/UI/AmmoChainPanel/ChainEditPage/IconElement.cs
 +++ b/UI/AmmoChainPanel/ChainEditPage/IconElement.cs
 @@ -49,7 +49,7 @@ public class IconElement : TimerView
@@ -1695,7 +1829,7 @@ index 90e5a85..5c0701b 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UI/AmmoChainPanel/ChainEditPage/SelectableAmmoSlot.cs b/UI/AmmoChainPanel/ChainEditPage/SelectableAmmoSlot.cs
-index 10061bf..9a60dc5 100644
+index 10061bfba9b81280d743147f008565a5a86b44a2..9a60dc54f91d0966e1cfb756589d7c90e1d61c4f 100644
 --- a/UI/AmmoChainPanel/ChainEditPage/SelectableAmmoSlot.cs
 +++ b/UI/AmmoChainPanel/ChainEditPage/SelectableAmmoSlot.cs
 @@ -37,7 +37,7 @@ public class SelectableAmmoSlot : BaseItemSlot
@@ -1708,7 +1842,7 @@ index 10061bf..9a60dc5 100644
          ItemIconScale = HoverTimer.Lerp(0.8f, 1.04f);
  
 diff --git a/UI/AmmoChainPanel/LightBulbHelp.cs b/UI/AmmoChainPanel/LightBulbHelp.cs
-index 2ff6686..f50f95b 100644
+index 2ff66867c5b3fcf3a4ffe6bf6ffe4a9c7b2cc9b3..f50f95b57250ffb2be5a94cdf0422aa9ee89d7ae 100644
 --- a/UI/AmmoChainPanel/LightBulbHelp.cs
 +++ b/UI/AmmoChainPanel/LightBulbHelp.cs
 @@ -20,7 +20,7 @@ public class LightBulbHelp : TimerView
@@ -1721,7 +1855,7 @@ index 2ff6686..f50f95b 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UI/AmmoChainPanel/OpenFolderButton.cs b/UI/AmmoChainPanel/OpenFolderButton.cs
-index 798d7f3..8eeace0 100644
+index 798d7f349f799df569e436a5496dc84de54769c2..8eeace05cc52e21d730634c5ed3279fa43fffc63 100644
 --- a/UI/AmmoChainPanel/OpenFolderButton.cs
 +++ b/UI/AmmoChainPanel/OpenFolderButton.cs
 @@ -19,7 +19,7 @@ public class OpenFolderButton : TimerView
@@ -1734,7 +1868,7 @@ index 798d7f3..8eeace0 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UI/AmmoChainPanel/WeaponPage/PresetComponent.cs b/UI/AmmoChainPanel/WeaponPage/PresetComponent.cs
-index f513399..44833e3 100644
+index f5133994cc176fbf968ee2a83f1bcc77043a7d46..44833e3b4b39b05ab459ddf3b184a5094f7005ce 100644
 --- a/UI/AmmoChainPanel/WeaponPage/PresetComponent.cs
 +++ b/UI/AmmoChainPanel/WeaponPage/PresetComponent.cs
 @@ -86,7 +86,7 @@ public class PresetComponent : TimerView
@@ -1747,7 +1881,7 @@ index f513399..44833e3 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UI/AmmoChainPanel/WeaponPage/ToolComponent.cs b/UI/AmmoChainPanel/WeaponPage/ToolComponent.cs
-index 218c663..feb2873 100644
+index 218c663e9eb312b89ecfbd339a6dffc7d1b80f06..feb28730b7b3f51834368e785233d958d378e7e2 100644
 --- a/UI/AmmoChainPanel/WeaponPage/ToolComponent.cs
 +++ b/UI/AmmoChainPanel/WeaponPage/ToolComponent.cs
 @@ -57,7 +57,7 @@ public abstract class ToolComponent : TimerView
@@ -1760,7 +1894,7 @@ index 218c663..feb2873 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UI/AutoPiggyBank/PiggyFilterItemGrid.cs b/UI/AutoPiggyBank/PiggyFilterItemGrid.cs
-index b20fbfd..16b5b7f 100644
+index b20fbfdb04d3fabe02e371d828c9571985af0916..16b5b7f35ad4c7ae33a4e71f76550fd558421420 100644
 --- a/UI/AutoPiggyBank/PiggyFilterItemGrid.cs
 +++ b/UI/AutoPiggyBank/PiggyFilterItemGrid.cs
 @@ -52,7 +52,7 @@ public class PiggyFilterItemGrid : ScrollView
@@ -1773,7 +1907,7 @@ index b20fbfd..16b5b7f 100644
          if (Math.Abs(-Scrollbar.BarTop - ListView.Top.Pixels) > 0.000000001f)
          {
 diff --git a/UI/AutoPiggyBank/PiggyFilterItemSlot.cs b/UI/AutoPiggyBank/PiggyFilterItemSlot.cs
-index 6d2e414..3d8c5eb 100644
+index 6d2e414d1303b37a701efeb9553058a8fb002ce3..3d8c5ebf428bc5bffa9eb39dc7bb9e34043e0ff8 100644
 --- a/UI/AutoPiggyBank/PiggyFilterItemSlot.cs
 +++ b/UI/AutoPiggyBank/PiggyFilterItemSlot.cs
 @@ -53,7 +53,7 @@ public class PiggyFilterItemSlot : GenericItemSlot
@@ -1786,7 +1920,7 @@ index 6d2e414..3d8c5eb 100644
          if (ModPlayer is null)
              return;
 diff --git a/UI/AutoTrash/InventoryTrashGUI.cs b/UI/AutoTrash/InventoryTrashGUI.cs
-index 6340b52..354be4a 100644
+index 6340b521972c0f713e8de17be44dcae20efc7b5f..354be4a2309b2675a250248ff3475401b09c76bf 100644
 --- a/UI/AutoTrash/InventoryTrashGUI.cs
 +++ b/UI/AutoTrash/InventoryTrashGUI.cs
 @@ -204,7 +204,7 @@
@@ -1799,7 +1933,7 @@ index 6340b52..354be4a 100644
  //        base.DrawSelf(spriteBatch);
  
 diff --git a/UI/AutoTrash/InventoryTrashSlot.cs b/UI/AutoTrash/InventoryTrashSlot.cs
-index d61ea0e..14b9deb 100644
+index d61ea0e3eb94175cc2bada0ff3d6baa755f85418..14b9deb57b65515942217931df8eebaf310ce12d 100644
 --- a/UI/AutoTrash/InventoryTrashSlot.cs
 +++ b/UI/AutoTrash/InventoryTrashSlot.cs
 @@ -48,7 +48,7 @@
@@ -1812,7 +1946,7 @@ index d61ea0e..14b9deb 100644
  //        base.DrawSelf(spriteBatch);
  
 diff --git a/UI/Autofisher/AutoDepositToggle.cs b/UI/Autofisher/AutoDepositToggle.cs
-index 849eb1d..97c558e 100644
+index 849eb1da05fa7e945e457df420df5eb36d05dcf6..97c558e07190fbb671a4194380f05280637bfa2f 100644
 --- a/UI/Autofisher/AutoDepositToggle.cs
 +++ b/UI/Autofisher/AutoDepositToggle.cs
 @@ -18,7 +18,7 @@ public sealed class AutoDepositToggle : TimerView
@@ -1825,7 +1959,7 @@ index 849eb1d..97c558e 100644
          float filtersX = _panel.Left() + _panel.Width() + 10f;
          if (Left.Pixels != filtersX)
 diff --git a/UI/Autofisher/AutofisherFilterButton.cs b/UI/Autofisher/AutofisherFilterButton.cs
-index 9308cb6..0951122 100644
+index 9308cb6da11ec9ec6c9f65064fb1a83872fd52ac..0951122c7e5ab28fcc2df9a13f5e3958f6c62865 100644
 --- a/UI/Autofisher/AutofisherFilterButton.cs
 +++ b/UI/Autofisher/AutofisherFilterButton.cs
 @@ -40,7 +40,7 @@ internal abstract class AutofisherFilterButton : UIElement
@@ -1837,8 +1971,39 @@ index 9308cb6..0951122 100644
      {
          float filtersX = _panel.Left() + _panel.Width() + 10f;
          if (Left.Pixels != filtersX)
+diff --git a/UI/Autofisher/AutofisherGUI.cs b/UI/Autofisher/AutofisherGUI.cs
+index 01e73b616ad2d344c75193913d09d249fb85f904..184bb4a0af6c2e1d2b02531766a4df96c65d8908 100644
+--- a/UI/Autofisher/AutofisherGUI.cs
++++ b/UI/Autofisher/AutofisherGUI.cs
+@@ -7,6 +7,7 @@ using ImproveGame.UIFramework.BaseViews;
+ using ImproveGame.UIFramework.Common;
+ using ImproveGame.UIFramework.SUIElements;
+ using ImproveGame.UIFramework.UIElements;
++using Terraria.GameContent.UI;
+ using Terraria.UI.Chat;
+ 
+ namespace ImproveGame.UI.Autofisher;
+@@ -19,6 +20,10 @@ public partial class AutofisherGUI : BaseBody, ISidedView
+ 
+     public float SwapSlideFactor { get; set; }
+ 
++    // The 1.4.5 crafting window covers the same area, so only one of the two may be open
++    public bool ForceCloseCondition() => Main.LocalPlayer.chest != -1 || !Main.playerInventory ||
++                                         Main.LocalPlayer.sign > -1 || Main.LocalPlayer.talkNPC > -1 || NewCraftingUI.Visible;
++
+     private static float panelLeft;
+     private static float panelWidth;
+     private static float panelTop;
+@@ -294,6 +299,7 @@ public partial class AutofisherGUI : BaseBody, ISidedView
+     /// </summary>
+     public void Open()
+     {
++        NewCraftingUI.Close(quiet: true, returnToInventory: true);
+         WandSystem.SelectPoolMode = false;
+         MyUtils.OperateInventory(true);
+         // AutofishPlayer.LocalPlayer.SetAutofisher(point);
 diff --git a/UI/Autofisher/FreeFilterButton.cs b/UI/Autofisher/FreeFilterButton.cs
-index 505af28..768425d 100644
+index 505af28116617284d4650c749a5b0c59616cb67f..768425ddea44c1704baad6590c2cee1f9dc359c2 100644
 --- a/UI/Autofisher/FreeFilterButton.cs
 +++ b/UI/Autofisher/FreeFilterButton.cs
 @@ -17,7 +17,7 @@ public class FreeFilterButton : TimerView
@@ -1851,7 +2016,7 @@ index 505af28..768425d 100644
          float filtersX = _panel.Left() + _panel.Width() + 10f;
          if (Left.Pixels != filtersX)
 diff --git a/UI/Autofisher/FreeFilterItemGrid.cs b/UI/Autofisher/FreeFilterItemGrid.cs
-index 297076f..0c7c2dd 100644
+index 297076f8f313939f0e99f66bf674dfaa283593af..0c7c2ddfa377e652ae832dcac6750bf665f12e69 100644
 --- a/UI/Autofisher/FreeFilterItemGrid.cs
 +++ b/UI/Autofisher/FreeFilterItemGrid.cs
 @@ -51,7 +51,7 @@ public class FreeFilterItemGrid : ScrollView
@@ -1864,7 +2029,7 @@ index 297076f..0c7c2dd 100644
          if (Math.Abs(-Scrollbar.BarTop - ListView.Top.Pixels) > 0.000000001f)
          {
 diff --git a/UI/Autofisher/FreeFilterItemSlot.cs b/UI/Autofisher/FreeFilterItemSlot.cs
-index a7c0a1e..ba6ccbe 100644
+index a7c0a1e2b48f322956f43a37d61fe238750fd480..ba6ccbe9e0cf21d98a6c4651a9b033f826fb3d9f 100644
 --- a/UI/Autofisher/FreeFilterItemSlot.cs
 +++ b/UI/Autofisher/FreeFilterItemSlot.cs
 @@ -54,7 +54,7 @@ public class FreeFilterItemSlot : GenericItemSlot
@@ -1876,8 +2041,34 @@ index a7c0a1e..ba6ccbe 100644
      {
          if (Autofisher is null)
              return;
+diff --git a/UI/Autofisher/SlotSyncMethods.cs b/UI/Autofisher/SlotSyncMethods.cs
+index 97a9a565911dc1b34128547b9c07bcdd38063e43..e1cafb51b313cdbe28ed211bb00dbd4438422c2c 100644
+--- a/UI/Autofisher/SlotSyncMethods.cs
++++ b/UI/Autofisher/SlotSyncMethods.cs
+@@ -56,6 +56,10 @@ public partial class AutofisherGUI
+             ItemsStackChangePacket.Get(AutofishPlayer.LocalPlayer.Autofisher.ID, ItemSyncPacket.Bait, stackChange)
+                 .Send(runLocally: false);
+         }
++        else if (Main.netMode is NetmodeID.MultiplayerClient && typeChange) // the last one was taken
++        {
++            ItemSyncPacket.Get(AutofishPlayer.LocalPlayer.Autofisher.ID, ItemSyncPacket.Bait).Send(runLocally: false);
++        }
+     }
+ 
+     private void ChangeFishSlot(Item item, int i, bool rightClick)
+@@ -81,6 +85,10 @@ public partial class AutofisherGUI
+             ItemsStackChangePacket.Get(AutofishPlayer.LocalPlayer.Autofisher.ID, (byte)i, stackChange)
+                 .Send(runLocally: false);
+         }
++        else if (Main.netMode is NetmodeID.MultiplayerClient && typeChange) // the last one was taken
++        {
++            ItemSyncPacket.Get(AutofishPlayer.LocalPlayer.Autofisher.ID, (byte)i).Send(runLocally: false);
++        }
+     }
+ 
+     public void RefreshItems(byte slotType = ItemSyncPacket.All)
 diff --git a/UI/BuffTrackerGUI.cs b/UI/BuffTrackerGUI.cs
-index c72cf35..c8344ad 100644
+index c72cf353df8d3d1169a8d4495ffbd83eafa780f7..c8344adbcceccc7e75ecca7cc96c6917af82ee74 100644
 --- a/UI/BuffTrackerGUI.cs
 +++ b/UI/BuffTrackerGUI.cs
 @@ -162,7 +162,7 @@
@@ -1908,7 +2099,7 @@ index c72cf35..c8344ad 100644
  //        bool buffEnabled = InfiniteBuffPlayer.CheckInfiniteBuffEnable(BuffId);
  
 diff --git a/UI/ExtremeStorage/Element.GroupTab.cs b/UI/ExtremeStorage/Element.GroupTab.cs
-index 7da4372..b2cc388 100644
+index 7da4372d1440cddfa3e9f6c1bf32e08c548d31d7..b2cc3885e86990a8fc5ace7f04fbd6873b8df4ff 100644
 --- a/UI/ExtremeStorage/Element.GroupTab.cs
 +++ b/UI/ExtremeStorage/Element.GroupTab.cs
 @@ -39,7 +39,7 @@ public class GroupTab : View
@@ -1921,7 +2112,7 @@ index 7da4372..b2cc388 100644
          var dimensions = GetDimensions();
          var pos = dimensions.Position();
 diff --git a/UI/ExtremeStorage/Element.ItemSlot.cs b/UI/ExtremeStorage/Element.ItemSlot.cs
-index afebc8c..2188260 100644
+index afebc8c799151e0f1a7ca71a82b46f533a215cf2..21882608d15c5165a21f578ff38f49f86bca57fb 100644
 --- a/UI/ExtremeStorage/Element.ItemSlot.cs
 +++ b/UI/ExtremeStorage/Element.ItemSlot.cs
 @@ -174,7 +174,7 @@ namespace ImproveGame.UI.ExtremeStorage
@@ -1934,7 +2125,7 @@ index afebc8c..2188260 100644
              Vector2 pos = GetDimensions().Position();
              float size = GetDimensions().Size().X;
 diff --git a/UI/ExtremeStorage/Element.LongSwitch.cs b/UI/ExtremeStorage/Element.LongSwitch.cs
-index c258482..294c6a1 100644
+index c2584823b42cd194d11f524f99d05989b465c03a..294c6a11b906e391d56dfb9e3c48a1bd6dbf2249 100644
 --- a/UI/ExtremeStorage/Element.LongSwitch.cs
 +++ b/UI/ExtremeStorage/Element.LongSwitch.cs
 @@ -70,7 +70,7 @@ namespace ImproveGame.UI.ExtremeStorage
@@ -1947,7 +2138,7 @@ index c258482..294c6a1 100644
              Color color = Color.Lerp(UIStyle.SwitchBg, UIStyle.SwitchBgHover, _timer.Schedule);
              Color color2 = Color.Lerp(UIStyle.SwitchBorder, UIStyle.SwitchBorderHover, _timer.Schedule);
 diff --git a/UI/ExtremeStorage/Element.StorageGrids.cs b/UI/ExtremeStorage/Element.StorageGrids.cs
-index 6bbed5c..6c80d6a 100644
+index 6bbed5cbcfff40d65fb3da0369505f54307fa38e..6c80d6a23de03ecbca0004d59974379686c3263f 100644
 --- a/UI/ExtremeStorage/Element.StorageGrids.cs
 +++ b/UI/ExtremeStorage/Element.StorageGrids.cs
 @@ -129,7 +129,7 @@ public class StorageGrids : ModItemGrid
@@ -1960,7 +2151,7 @@ index 6bbed5c..6c80d6a 100644
          if (-Scrollbar.BarTop == _contentSection.Top.Pixels)
              return;
 diff --git a/UI/ExtremeStorage/ExtremeStorageGUI.cs b/UI/ExtremeStorage/ExtremeStorageGUI.cs
-index 3dde4cb..ad2a882 100644
+index 3dde4cb6b9767a0ab3e652a7b27cb02f05bf72e0..ad2a882d65401fc034a33a9cbd53648f78548c16 100644
 --- a/UI/ExtremeStorage/ExtremeStorageGUI.cs
 +++ b/UI/ExtremeStorage/ExtremeStorageGUI.cs
 @@ -111,7 +111,7 @@ public class ExtremeStorageGUI : BaseBody, ISidedView
@@ -1973,7 +2164,7 @@ index 3dde4cb..ad2a882 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UI/ExtremeStorage/ToolButtons/Base.ToolButton.cs b/UI/ExtremeStorage/ToolButtons/Base.ToolButton.cs
-index c9f220f..78cfa67 100644
+index c9f220f904d3d49406c7d7038d834334455269f6..78cfa670c1f0c20c02b9444b69d603a57c1a59e4 100644
 --- a/UI/ExtremeStorage/ToolButtons/Base.ToolButton.cs
 +++ b/UI/ExtremeStorage/ToolButtons/Base.ToolButton.cs
 @@ -24,7 +24,7 @@ public abstract class ToolButton : View
@@ -1986,7 +2177,7 @@ index c9f220f..78cfa67 100644
          if (ExtremeStorageGUI.CurrentGroup is ItemGroup.Setting)
              return;
 diff --git a/UI/ExtremeStorage/ToolButtons/FilterButtons/Base.FilterButton.cs b/UI/ExtremeStorage/ToolButtons/FilterButtons/Base.FilterButton.cs
-index e8529c3..8e811f4 100644
+index e8529c3ea7d0cb6f09ba31c5efa9a02403a02248..8e811f479de4dbdcafae66951aa834cb001d92bb 100644
 --- a/UI/ExtremeStorage/ToolButtons/FilterButtons/Base.FilterButton.cs
 +++ b/UI/ExtremeStorage/ToolButtons/FilterButtons/Base.FilterButton.cs
 @@ -41,7 +41,7 @@ public abstract class FilterButton : ToolButton
@@ -1999,7 +2190,7 @@ index e8529c3..8e811f4 100644
          if (ExtremeStorageGUI.CurrentGroup is ItemGroup.Setting)
              return;
 diff --git a/UI/GrabBagInfo/GrabBagInfoElement.cs b/UI/GrabBagInfo/GrabBagInfoElement.cs
-index 5a233e3..fe7e90f 100644
+index 5a233e3806eda7629ccfe347c962707a0f5b8539..fe7e90f0fefd3f3cb75c8cfc21c570f4d1ddeac9 100644
 --- a/UI/GrabBagInfo/GrabBagInfoElement.cs
 +++ b/UI/GrabBagInfo/GrabBagInfoElement.cs
 @@ -39,7 +39,7 @@ public class GrabBagInfoPanel : TimerView
@@ -2012,7 +2203,7 @@ index 5a233e3..fe7e90f 100644
          var item = new Item(DropRateInfo.itemId);
          if (IsMouseHovering)
 diff --git a/UI/ItemContainer/Elements/ItemContainerGridLayout.cs b/UI/ItemContainer/Elements/ItemContainerGridLayout.cs
-index ff04f23..543c7d7 100644
+index ff04f23c948841996dbc6140f8d07cb3d236c3b5..543c7d7851dc71a38a84a743f5d840104b54a51c 100644
 --- a/UI/ItemContainer/Elements/ItemContainerGridLayout.cs
 +++ b/UI/ItemContainer/Elements/ItemContainerGridLayout.cs
 @@ -49,7 +49,7 @@ public class ItemContainerGridLayout : SUIScrollView2
@@ -2025,7 +2216,7 @@ index ff04f23..543c7d7 100644
          base.DrawSelf(spriteBatch);
      }
 diff --git a/UI/ItemContainer/Elements/ItemContainerItemSlot.cs b/UI/ItemContainer/Elements/ItemContainerItemSlot.cs
-index ba1226a..9be9e22 100644
+index ba1226aca032651cf2990a5739244ed580cbe577..9be9e22596fa8d7ff723f25f77d13069ddcb4719 100644
 --- a/UI/ItemContainer/Elements/ItemContainerItemSlot.cs
 +++ b/UI/ItemContainer/Elements/ItemContainerItemSlot.cs
 @@ -64,7 +64,7 @@ public class ItemContainerItemSlot : GenericItemSlot
@@ -2038,7 +2229,7 @@ index ba1226a..9be9e22 100644
          base.DrawSelf(spriteBatch);
          /*CalculatedStyle dimensions = GetDimensions();
 diff --git a/UI/ItemSearcher/BankSlot.cs b/UI/ItemSearcher/BankSlot.cs
-index 316d124..93961aa 100644
+index 316d12458465906d39273034864e8f45814ee2f2..93961aafcf4e579285791b5572c95167f0a2c87f 100644
 --- a/UI/ItemSearcher/BankSlot.cs
 +++ b/UI/ItemSearcher/BankSlot.cs
 @@ -23,7 +23,7 @@ public class BankSlot : View
@@ -2051,7 +2242,7 @@ index 316d124..93961aa 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UI/ItemSearcher/ItemSearcherGUI.cs b/UI/ItemSearcher/ItemSearcherGUI.cs
-index 9a869a3..979a381 100644
+index 9a869a3ed46aa9291d7d5282fcd03a376c31710e..979a3818ded69c71eea8e52caeb09c05be4edf19 100644
 --- a/UI/ItemSearcher/ItemSearcherGUI.cs
 +++ b/UI/ItemSearcher/ItemSearcherGUI.cs
 @@ -362,7 +362,7 @@ public class ItemSearcherGUI : BaseBody
@@ -2073,7 +2264,7 @@ index 9a869a3..979a381 100644
          base.DrawChildren(spriteBatch);
  
 diff --git a/UI/LifeformAnalyzerGUI.cs b/UI/LifeformAnalyzerGUI.cs
-index 89b91e7..b803e5b 100644
+index 89b91e7804dd9e97ac7346940e0794c00ddc03ea..b803e5bcbacbe863cca0f835cc583e32b050763d 100644
 --- a/UI/LifeformAnalyzerGUI.cs
 +++ b/UI/LifeformAnalyzerGUI.cs
 @@ -227,7 +227,7 @@ namespace ImproveGame.UI
@@ -2086,7 +2277,7 @@ index 89b91e7..b803e5b 100644
              if (Scrollbar is not null)
              {
 diff --git a/UI/LiquidWandUI/AbsorbElement.cs b/UI/LiquidWandUI/AbsorbElement.cs
-index 4d0c4a2..0d657d0 100644
+index 4d0c4a24f6c3ba3e01ce0e8c5078c64b5f78c6ed..0d657d0e7a124c92accf06f62df45b38e9c6c4d7 100644
 --- a/UI/LiquidWandUI/AbsorbElement.cs
 +++ b/UI/LiquidWandUI/AbsorbElement.cs
 @@ -38,7 +38,7 @@ public class AbsorbElement : TimerView
@@ -2099,7 +2290,7 @@ index 4d0c4a2..0d657d0 100644
          // 控制计时器
          if (WandSystem.AbsorptionMode)
 diff --git a/UI/LiquidWandUI/LiquidElement.cs b/UI/LiquidWandUI/LiquidElement.cs
-index 89c0bac..11a78b9 100644
+index 89c0bac0dd82478798f9c689d26ab8862aa89751..11a78b93fae0e03dd9b68e6bd347faf4763e65b9 100644
 --- a/UI/LiquidWandUI/LiquidElement.cs
 +++ b/UI/LiquidWandUI/LiquidElement.cs
 @@ -58,7 +58,7 @@ public class LiquidElement : TimerView
@@ -2112,7 +2303,7 @@ index 89c0bac..11a78b9 100644
          // 控制计时器
          if (WandSystem.LiquidMode == _liquidID && !WandSystem.AbsorptionMode)
 diff --git a/UI/MasterControl/Components/GenericMCFComponent.cs b/UI/MasterControl/Components/GenericMCFComponent.cs
-index 5bf566d..d13be87 100644
+index 5bf566d4d60b04d1e3c57af764daa0bb6ac38a8e..d13be8709004ee09517678e90528b0d6a8867b1b 100644
 --- a/UI/MasterControl/Components/GenericMCFComponent.cs
 +++ b/UI/MasterControl/Components/GenericMCFComponent.cs
 @@ -49,7 +49,7 @@ public class GenericMCFComponent : TimerView
@@ -2125,7 +2316,7 @@ index 5bf566d..d13be87 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UI/MasterControl/Components/MasterControlPing.cs b/UI/MasterControl/Components/MasterControlPing.cs
-index 939c999..794703a 100644
+index 939c999e1c619fa27867c2b787008fe99398078d..794703af4d97ffa40592805c39df12cc0be60c02 100644
 --- a/UI/MasterControl/Components/MasterControlPing.cs
 +++ b/UI/MasterControl/Components/MasterControlPing.cs
 @@ -17,7 +17,7 @@ public class MasterControlPing : View
@@ -2138,7 +2329,7 @@ index 939c999..794703a 100644
          DrawPin(spriteBatch, ModAsset.Pin.Value);
          if (!IsMouseHovering)
 diff --git a/UI/ModernConfig/CategoryCard.cs b/UI/ModernConfig/CategoryCard.cs
-index 263ae78..6f9a80a 100644
+index 263ae7854913b8b66cbfdb8d1ccb2c89c68feb8a..6f9a80af57aad8e0cc5b6a134ce1dcd8d1fd01bb 100644
 --- a/UI/ModernConfig/CategoryCard.cs
 +++ b/UI/ModernConfig/CategoryCard.cs
 @@ -49,7 +49,7 @@ public sealed class CategoryCard : TimerView
@@ -2151,7 +2342,7 @@ index 263ae78..6f9a80a 100644
          // 即时更新风格
          Rounded = new Vector4(UIStyle.ItemSlotBorderRound);
 diff --git a/UI/ModernConfig/ConfigOptionsPanel.cs b/UI/ModernConfig/ConfigOptionsPanel.cs
-index c3af0cb..28a1bb0 100644
+index c3af0cb7c9bec736093131ff515f40f4858a84b5..28a1bb0be6bee3d4e6e4cc2b33ca54a1aaa35236 100644
 --- a/UI/ModernConfig/ConfigOptionsPanel.cs
 +++ b/UI/ModernConfig/ConfigOptionsPanel.cs
 @@ -395,6 +395,6 @@ public sealed partial class ConfigOptionsPanel : SUIPanel
@@ -2208,7 +2399,7 @@ literal 0
 HcmV?d00001
 
 diff --git a/UI/ModernConfig/OptionElements/ModernConfigOption.cs b/UI/ModernConfig/OptionElements/ModernConfigOption.cs
-index 3e97604..1dde831 100644
+index 3e9760493458ca38896d540bd88f2c8576ccad95..1dde831f4d2919c8988f246fd7e0b99688fe1894 100644
 --- a/UI/ModernConfig/OptionElements/ModernConfigOption.cs
 +++ b/UI/ModernConfig/OptionElements/ModernConfigOption.cs
 @@ -269,7 +269,7 @@ public class ModernConfigOption : TimerView
@@ -2221,7 +2412,7 @@ index 3e97604..1dde831 100644
  
          var dimensions = GetDimensions();
 diff --git a/UI/ModernConfig/OptionElements/OptionArray.cs b/UI/ModernConfig/OptionElements/OptionArray.cs
-index 5e94ff3..8c27533 100644
+index 5e94ff33750f258d12c4f16d16aba3978903bc3f..8c27533a0a5f75f42d73be0e2784dedd868a70ee 100644
 --- a/UI/ModernConfig/OptionElements/OptionArray.cs
 +++ b/UI/ModernConfig/OptionElements/OptionArray.cs
 @@ -114,7 +114,7 @@ public class OptionArray : OptionCollections
@@ -2234,7 +2425,7 @@ index 5e94ff3..8c27533 100644
          base.DrawChildren(spriteBatch);
          if (currentDraggingOption != null)
 diff --git a/UI/ModernConfig/OptionElements/OptionCollections.cs b/UI/ModernConfig/OptionElements/OptionCollections.cs
-index fec3567..73a3074 100644
+index fec3567be88db0abf209f3486b7ba7329616c5af..73a30746f531de7e10eeddeb09cdeb384ad78259 100644
 --- a/UI/ModernConfig/OptionElements/OptionCollections.cs
 +++ b/UI/ModernConfig/OptionElements/OptionCollections.cs
 @@ -312,7 +312,7 @@ namespace ImproveGame.UI.ModernConfig.OptionElements
@@ -2247,7 +2438,7 @@ index fec3567..73a3074 100644
              base.DrawSelf(spriteBatch);
              var dimemsion = GetDimensions();
 diff --git a/UI/ModernConfig/OptionElements/OptionColor.cs b/UI/ModernConfig/OptionElements/OptionColor.cs
-index 5dd55bb..901f921 100644
+index 5dd55bb56b2c92537dda90eeb64e68a3ff0f6fe8..901f921df409b4d5fb7fbb32975823ca9fa3cff5 100644
 --- a/UI/ModernConfig/OptionElements/OptionColor.cs
 +++ b/UI/ModernConfig/OptionElements/OptionColor.cs
 @@ -579,7 +579,7 @@ namespace ImproveGame.UI.ModernConfig.OptionElements
@@ -2260,7 +2451,7 @@ index 5dd55bb..901f921 100644
  
              Matrix matrix = MyUtils.GetMatrix(true);
 diff --git a/UI/ModernConfig/OptionElements/OptionDefinition.cs b/UI/ModernConfig/OptionElements/OptionDefinition.cs
-index db9e206..fbfa0b1 100644
+index db9e2064f40bb9dbcce3d3f43ff96d1ff60d60d3..fbfa0b1a733cec62f275322bb541e96276ef1da4 100644
 --- a/UI/ModernConfig/OptionElements/OptionDefinition.cs
 +++ b/UI/ModernConfig/OptionElements/OptionDefinition.cs
 @@ -340,7 +340,7 @@ public class OptionDefinition : ModernConfigOption
@@ -2273,7 +2464,7 @@ index db9e206..fbfa0b1 100644
          InModernConfig = true;
          base.DrawChildren(spriteBatch);
 diff --git a/UI/ModernConfig/OptionElements/OptionKeybind.cs b/UI/ModernConfig/OptionElements/OptionKeybind.cs
-index 3211498..8a66993 100644
+index 32114987be2f53e3973a3be51ad95116a0753c43..8a66993b41822f2ce88d9c879870e93f525b6bf8 100644
 --- a/UI/ModernConfig/OptionElements/OptionKeybind.cs
 +++ b/UI/ModernConfig/OptionElements/OptionKeybind.cs
 @@ -66,7 +66,7 @@ public class OptionKeybind : TimerView
@@ -2295,7 +2486,7 @@ index 3211498..8a66993 100644
          Color color = Color.Lerp(UIStyle.SwitchBg, UIStyle.SwitchBgHover, _timer.Schedule);
          Color color2 = Color.Lerp(UIStyle.SwitchBorder, UIStyle.SwitchBorderHover, _timer.Schedule);
 diff --git a/UI/ModernConfig/OptionElements/OptionList.cs b/UI/ModernConfig/OptionElements/OptionList.cs
-index afe45ce..177dc6e 100644
+index afe45ce271ed3f32aa215927bdeb2884662c74e9..177dc6eb3512b38c9c0f92d735dc555b3087a1d2 100644
 --- a/UI/ModernConfig/OptionElements/OptionList.cs
 +++ b/UI/ModernConfig/OptionElements/OptionList.cs
 @@ -140,7 +140,7 @@ public class OptionList : OptionCollections
@@ -2308,7 +2499,7 @@ index afe45ce..177dc6e 100644
          base.DrawChildren(spriteBatch);
          if (currentDraggingOption != null)
 diff --git a/UI/ModernConfig/OptionElements/OptionObject.cs b/UI/ModernConfig/OptionElements/OptionObject.cs
-index 244238a..fe665bc 100644
+index 244238a2a8902480c12d4b0a9d678894e4866105..fe665bc6df65da7abc7dd559bd51bbe64473a726 100644
 --- a/UI/ModernConfig/OptionElements/OptionObject.cs
 +++ b/UI/ModernConfig/OptionElements/OptionObject.cs
 @@ -359,7 +359,7 @@ namespace ImproveGame.UI.ModernConfig.OptionElements
@@ -2321,7 +2512,7 @@ index 244238a..fe665bc 100644
              base.DrawSelf(spriteBatch);
              var dimemsion = GetDimensions();
 diff --git a/UI/ModernConfig/OptionElements/OptionSlider.cs b/UI/ModernConfig/OptionElements/OptionSlider.cs
-index e3f928e..b0c6ade 100644
+index e3f928eaf3a0587698f01e9beeea0ae6d580010b..b0c6ade8241f62d80194d726133310f11e8c2b87 100644
 --- a/UI/ModernConfig/OptionElements/OptionSlider.cs
 +++ b/UI/ModernConfig/OptionElements/OptionSlider.cs
 @@ -81,7 +81,7 @@ public class OptionSlider : ModernConfigOption //去掉了sealed
@@ -2334,7 +2525,7 @@ index e3f928e..b0c6ade 100644
              // 基本字段
              var dimensions = GetDimensions();
 diff --git a/UI/ModernConfig/OptionElements/OptionToggle.cs b/UI/ModernConfig/OptionElements/OptionToggle.cs
-index 16d6ec3..6a22488 100644
+index 16d6ec3dc1942bfcce6318eafed2788deb6c1703..6a2248806e37db802ae24009de31bed1fdddf381 100644
 --- a/UI/ModernConfig/OptionElements/OptionToggle.cs
 +++ b/UI/ModernConfig/OptionElements/OptionToggle.cs
 @@ -34,7 +34,7 @@ public sealed class OptionToggle : ModernConfigOption
@@ -2347,7 +2538,7 @@ index 16d6ec3..6a22488 100644
          Color color = Color.Lerp(UIStyle.SwitchBg, UIStyle.SwitchBgHover, _timer.Schedule);
          Color color2 = Color.Lerp(UIStyle.SwitchBorder, UIStyle.SwitchBorderHover, _timer.Schedule);
 diff --git a/UI/ModernConfig/OptionElements/PresetElements/BasePresetElement.cs b/UI/ModernConfig/OptionElements/PresetElements/BasePresetElement.cs
-index 631daf7..a353def 100644
+index 631daf798466b2aaa8f0b77a2a0babb09964ea1a..a353def2f15437ab869ce2ef4d76fc9e36fca0d2 100644
 --- a/UI/ModernConfig/OptionElements/PresetElements/BasePresetElement.cs
 +++ b/UI/ModernConfig/OptionElements/PresetElements/BasePresetElement.cs
 @@ -30,7 +30,7 @@ public class BasePresetElement : TimerView
@@ -2360,7 +2551,7 @@ index 631daf7..a353def 100644
          var dimensions = GetDimensions();
          var position = dimensions.Position();
 diff --git a/UI/ModernConfig/OptionElements/PresetElements/OfficialPresetElement.cs b/UI/ModernConfig/OptionElements/PresetElements/OfficialPresetElement.cs
-index 1ae601f..6239240 100644
+index 1ae601f1a4d7a3ea92bf1277b800bff6440d106c..62392407b5395486185bb05112f408f63a75c39e 100644
 --- a/UI/ModernConfig/OptionElements/PresetElements/OfficialPresetElement.cs
 +++ b/UI/ModernConfig/OptionElements/PresetElements/OfficialPresetElement.cs
 @@ -60,7 +60,7 @@ public class OfficialPresetElement : BasePresetElement
@@ -2373,7 +2564,7 @@ index 1ae601f..6239240 100644
  
          base.DrawSelf(spriteBatch);
 diff --git a/UI/ModernConfig/OptionElements/PresetElements/PlayerPresetElement.cs b/UI/ModernConfig/OptionElements/PresetElements/PlayerPresetElement.cs
-index 7b757d5..9ca749b 100644
+index 7b757d5d715c869a42c6e13def5e3ab65e09a178..9ca749bd66836e028bf582b84ed8149b957400a8 100644
 --- a/UI/ModernConfig/OptionElements/PresetElements/PlayerPresetElement.cs
 +++ b/UI/ModernConfig/OptionElements/PresetElements/PlayerPresetElement.cs
 @@ -117,7 +117,7 @@ public class PlayerPresetElement : BasePresetElement
@@ -2386,7 +2577,7 @@ index 7b757d5..9ca749b 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UI/ModernConfig/OptionElements/SlideText.cs b/UI/ModernConfig/OptionElements/SlideText.cs
-index 6ce9696..afb0ed3 100644
+index 6ce9696193e222bdb2659169d8f4107d6cf1dfe8..afb0ed3541ed47251d487cc97578591392e5f67e 100644
 --- a/UI/ModernConfig/OptionElements/SlideText.cs
 +++ b/UI/ModernConfig/OptionElements/SlideText.cs
 @@ -89,7 +89,7 @@ public class SlideText : View
@@ -2399,7 +2590,7 @@ index 6ce9696..afb0ed3 100644
          UpdateTextSlide();
  
 diff --git a/UI/ModernConfig/OptionElements/TooltipTextElement.cs b/UI/ModernConfig/OptionElements/TooltipTextElement.cs
-index 3ead06e..90edd3c 100644
+index 3ead06e3d04d21d37df39abb4b8164e2082f4f70..90edd3c566fe15025ac64ed409cf501c26da5121 100644
 --- a/UI/ModernConfig/OptionElements/TooltipTextElement.cs
 +++ b/UI/ModernConfig/OptionElements/TooltipTextElement.cs
 @@ -26,7 +26,7 @@ public class TooltipTextElement : SUIText
@@ -2412,7 +2603,7 @@ index 3ead06e..90edd3c 100644
          UpdateTextSlide();
          TextOffset.Y = 0;
 diff --git a/UI/OpenBag/LootItemSlot.cs b/UI/OpenBag/LootItemSlot.cs
-index ed31dda..952e651 100644
+index ed31ddabb0d17e7ddcba2159e871294e74f93a31..952e65188e65c6e4e6ea26128fa39a8ef2a76701 100644
 --- a/UI/OpenBag/LootItemSlot.cs
 +++ b/UI/OpenBag/LootItemSlot.cs
 @@ -35,7 +35,7 @@ public class LootItemSlot : BaseItemSlot
@@ -2425,7 +2616,7 @@ index ed31dda..952e651 100644
          ItemIconMaxWidthAndHeight = 27f * HoverTimer.Lerp(1f, 0.9f);
          ItemIconOffset = HoverTimer.Lerp(new Vector2(), GetInnerDimensions().Size() * 0.15f);
 diff --git a/UI/OpenBag/OpenBagGUI.cs b/UI/OpenBag/OpenBagGUI.cs
-index c90c513..13ce3f5 100644
+index c90c5132d9d1d73d7ac0ea8b62c681b36c7a26ab..13ce3f56405b898468bb728981c9f72fe89afe24 100644
 --- a/UI/OpenBag/OpenBagGUI.cs
 +++ b/UI/OpenBag/OpenBagGUI.cs
 @@ -357,7 +357,7 @@ public class OpenBagGUI : BaseBody
@@ -2438,7 +2629,7 @@ index c90c513..13ce3f5 100644
          if (-Scrollbar.BarTop == LootsGrid.DatumPoint.Y)
              return;
 diff --git a/UI/OpenBag/SellAllButton.cs b/UI/OpenBag/SellAllButton.cs
-index 0f09da5..4ec16e3 100644
+index 0f09da5ce712b88aed0c888469305e81a6be500a..4ec16e3bac3b0a3797a2fb3706ad276c7dcc348d 100644
 --- a/UI/OpenBag/SellAllButton.cs
 +++ b/UI/OpenBag/SellAllButton.cs
 @@ -15,7 +15,7 @@ public class SellAllButton : SUIButton
@@ -2451,7 +2642,7 @@ index 0f09da5..4ec16e3 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UI/PaintWandGUI.cs b/UI/PaintWandGUI.cs
-index 81bb2d1..e991d70 100644
+index 81bb2d19293a5b4afe0ccc28315fd91b6bec9760..e991d70c04424d165aa3aa2ab078555304296449 100644
 --- a/UI/PaintWandGUI.cs
 +++ b/UI/PaintWandGUI.cs
 @@ -49,7 +49,7 @@ namespace ImproveGame.UI
@@ -2464,7 +2655,7 @@ index 81bb2d1..e991d70 100644
              base.DrawChildren(spriteBatch);
              var position = MyUtils.MouseScreenOffset(15);
 diff --git a/UI/PlayerStats/StatBar.cs b/UI/PlayerStats/StatBar.cs
-index f17e325..1b4de42 100644
+index f17e325f6c1350dbb4a39666aa5603e34a63a8ea..1b4de4217fe62cb0c0c3c0e0e9629ef41ce9041b 100644
 --- a/UI/PlayerStats/StatBar.cs
 +++ b/UI/PlayerStats/StatBar.cs
 @@ -38,7 +38,7 @@ public class StatBar : TimerView
@@ -2477,7 +2668,7 @@ index f17e325..1b4de42 100644
          base.DrawSelf(sb);
          Vector2 pos = GetDimensions().Position();
 diff --git a/UI/PlayerStats/StatsGrid.cs b/UI/PlayerStats/StatsGrid.cs
-index 62f3db5..1da69f3 100644
+index 62f3db5b9e492285e78c916e16a2ac821b57a466..1da69f3ae292cb0f703a78ade185394077fcde76 100644
 --- a/UI/PlayerStats/StatsGrid.cs
 +++ b/UI/PlayerStats/StatsGrid.cs
 @@ -49,7 +49,7 @@ public class StatsGrid : ScrollView
@@ -2490,7 +2681,7 @@ index 62f3db5..1da69f3 100644
          if (Math.Abs(-Scrollbar.BarTop - ListView.Top.Pixels) > 0.000000001f)
          {
 diff --git a/UI/PrefixRecallGUI.cs b/UI/PrefixRecallGUI.cs
-index 3b90e80..2e3184e 100644
+index 3b90e8061b9c138c14b24f531e1bcc9da8978eef..2e3184e82ccdc9a0be5020fec1765d56ebc7a045 100644
 --- a/UI/PrefixRecallGUI.cs
 +++ b/UI/PrefixRecallGUI.cs
 @@ -145,7 +145,7 @@ public class PrefixRecallGUI : BaseBody, ISidedView
@@ -2512,7 +2703,7 @@ index 3b90e80..2e3184e 100644
          base.DrawSelf(sb);
          var dimensions = GetDimensions();
 diff --git a/UI/QuickShimmer/QuickShimmerGUI.cs b/UI/QuickShimmer/QuickShimmerGUI.cs
-index 7979231..872de23 100644
+index 797923192503fe956302512f5ca041a53e0195f7..872de23954f8eafbcc23f44aece327ed348436aa 100644
 --- a/UI/QuickShimmer/QuickShimmerGUI.cs
 +++ b/UI/QuickShimmer/QuickShimmerGUI.cs
 @@ -446,7 +446,7 @@ public class QuickShimmerGUI : BaseBody
@@ -2525,7 +2716,7 @@ index 7979231..872de23 100644
          if (-Scrollbar.BarTop == LootsGrid.DatumPoint.Y)
              return;
 diff --git a/UI/RecipeSearch/RecipeSearchUI.cs b/UI/RecipeSearch/RecipeSearchUI.cs
-index 61de0a1..46564e7 100644
+index 61de0a128087b5d856a68c6b9dc409aec9516e4b..46564e7844a972dcf06f0578fac10ae260df844c 100644
 --- a/UI/RecipeSearch/RecipeSearchUI.cs
 +++ b/UI/RecipeSearch/RecipeSearchUI.cs
 @@ -70,7 +70,7 @@ public class RecipeSearchUI : BaseBody
@@ -2538,7 +2729,7 @@ index 61de0a1..46564e7 100644
          base.DrawChildren(spriteBatch);
  
 diff --git a/UI/SpaceWand/SelectionButton.cs b/UI/SpaceWand/SelectionButton.cs
-index 486b561..3d418bf 100644
+index 486b561ac687a905210c77c721969a9d9191cabc..3d418bf14715b5023ce06fd8c99c5d99f844cc31 100644
 --- a/UI/SpaceWand/SelectionButton.cs
 +++ b/UI/SpaceWand/SelectionButton.cs
 @@ -87,7 +87,7 @@ public sealed class SelectionButton : UIElement
@@ -2551,7 +2742,7 @@ index 486b561..3d418bf 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UI/SpaceWand/SpaceWandGUI.cs b/UI/SpaceWand/SpaceWandGUI.cs
-index ab69177..0fd5e55 100644
+index ab6917799a97eee0d3290f29ae2173b645569ed3..0fd5e55c0e927c8b5cc9791eafef2f4c0181e909 100644
 --- a/UI/SpaceWand/SpaceWandGUI.cs
 +++ b/UI/SpaceWand/SpaceWandGUI.cs
 @@ -72,7 +72,7 @@ public class SpaceWandGUI : UIState
@@ -2564,7 +2755,7 @@ index ab69177..0fd5e55 100644
          base.DrawChildren(spriteBatch);
          if (!timer.AnyClose)
 diff --git a/UI/StructureGUI.cs b/UI/StructureGUI.cs
-index 81b7260..53cb31a 100644
+index 81b7260879754ca5b9f75c338ff7337bba55c654..53cb31aae831d7a544f5c00546d3c6d0c4a2a22d 100644
 --- a/UI/StructureGUI.cs
 +++ b/UI/StructureGUI.cs
 @@ -179,7 +179,7 @@ namespace ImproveGame.UI
@@ -2577,7 +2768,7 @@ index 81b7260..53cb31a 100644
              if (Scrollbar is not null)
              {
 diff --git a/UI/WeatherControl/WeatherAmbientElement.cs b/UI/WeatherControl/WeatherAmbientElement.cs
-index 0aacc75..b46ad11 100644
+index 0aacc75e09c22ac6549be2d4603c24a71f259e5d..b46ad11e89f77dba3f714e96797c61931289c522 100644
 --- a/UI/WeatherControl/WeatherAmbientElement.cs
 +++ b/UI/WeatherControl/WeatherAmbientElement.cs
 @@ -253,7 +253,7 @@ public partial class WeatherAmbientElement : View
@@ -2590,7 +2781,7 @@ index 0aacc75..b46ad11 100644
          _hoverText = "";
          var sb = Main.spriteBatch;
 diff --git a/UI/WorldFeature/SeedButton.cs b/UI/WorldFeature/SeedButton.cs
-index c822a0e..4a43e88 100644
+index c822a0e130ea7dd59b314bea9b19fd45cee60ba9..4a43e88fedc57bf2e38a1c1a4d1df8c4aeb6562a 100644
 --- a/UI/WorldFeature/SeedButton.cs
 +++ b/UI/WorldFeature/SeedButton.cs
 @@ -61,7 +61,7 @@ public class SeedButton : TimerView
@@ -2603,7 +2794,7 @@ index c822a0e..4a43e88 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UIFramework/BaseViews/BaseItemSlot.cs b/UIFramework/BaseViews/BaseItemSlot.cs
-index 5d7e6fb..acf090c 100644
+index 5d7e6fb055f17e3f2ee95e3a30b6d69e111e39c5..acf090c2aacbea7964965361f385887d80e6833c 100644
 --- a/UIFramework/BaseViews/BaseItemSlot.cs
 +++ b/UIFramework/BaseViews/BaseItemSlot.cs
 @@ -52,7 +52,7 @@ public class BaseItemSlot : TimerView
@@ -2616,7 +2807,7 @@ index 5d7e6fb..acf090c 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UIFramework/BaseViews/View.cs b/UIFramework/BaseViews/View.cs
-index eac6af8..a68594f 100644
+index eac6af8d05731eb97f5e403ec2965d66bd8d35e6..a68594f375f2bfa67fe58df04001bd3f92b437b6 100644
 --- a/UIFramework/BaseViews/View.cs
 +++ b/UIFramework/BaseViews/View.cs
 @@ -335,7 +335,10 @@ public class View : UIElement
@@ -3827,7 +4018,7 @@ literal 0
 HcmV?d00001
 
 diff --git a/UIFramework/SUIElements/BigBagItemSlot.cs b/UIFramework/SUIElements/BigBagItemSlot.cs
-index 5722f13..d26161d 100644
+index 5722f13bba73186bd5c87e83abff45fa1cd1d759..d26161d289d49c88c5ac278665bc7644cd4b44df 100644
 --- a/UIFramework/SUIElements/BigBagItemSlot.cs
 +++ b/UIFramework/SUIElements/BigBagItemSlot.cs
 @@ -349,7 +349,7 @@ namespace ImproveGame.UIFramework.SUIElements
@@ -3840,7 +4031,7 @@ index 5722f13..d26161d 100644
              BorderColor = FavoritedTimer.Lerp(UIStyle.ItemSlotBorder, UIStyle.ItemSlotBorderFav);
              BgColor = FavoritedTimer.Lerp(UIStyle.ItemSlotBg, UIStyle.ItemSlotBgFav);
 diff --git a/UIFramework/SUIElements/SUIButton.cs b/UIFramework/SUIElements/SUIButton.cs
-index d18c105..c85e472 100644
+index d18c1055be66096dd6723887fa67bba206a494a3..c85e47201c941377a04d0587532127341686f3dc 100644
 --- a/UIFramework/SUIElements/SUIButton.cs
 +++ b/UIFramework/SUIElements/SUIButton.cs
 @@ -77,7 +77,7 @@ public class SUIButton : TimerView
@@ -3853,7 +4044,7 @@ index d18c105..c85e472 100644
          BgColor = HoverTimer.Lerp(BeginBgColor, EndBgColor);
          BorderColor = HoverTimer.Lerp(BeginBorderColor, EndBorderColor);
 diff --git a/UIFramework/SUIElements/SUICross.cs b/UIFramework/SUIElements/SUICross.cs
-index 32377b4..b72004f 100644
+index 32377b4a954a813ff9fd791edd658cb9da70647e..b72004f17385765317b0def0f9b2d49aa6466330 100644
 --- a/UIFramework/SUIElements/SUICross.cs
 +++ b/UIFramework/SUIElements/SUICross.cs
 @@ -35,7 +35,7 @@ public class SUICross : TimerView
@@ -3866,7 +4057,7 @@ index 32377b4..b72004f 100644
          var borderColor = HoverTimer.Lerp(CrossBorderColor, CrossBorderHoverColor);
          base.DrawSelf(sb);
 diff --git a/UIFramework/SUIElements/SUIDrawingImage.cs b/UIFramework/SUIElements/SUIDrawingImage.cs
-index 0846160..a4a6ddf 100644
+index 0846160587ecfc048904f6123d499ba60da08afe..a4a6ddf29ce2692392eafa235de5112f22d3dad5 100644
 --- a/UIFramework/SUIElements/SUIDrawingImage.cs
 +++ b/UIFramework/SUIElements/SUIDrawingImage.cs
 @@ -4,7 +4,7 @@ namespace ImproveGame.UIFramework.SUIElements
@@ -3879,7 +4070,7 @@ index 0846160..a4a6ddf 100644
              base.DrawSelf(spriteBatch);
              drawingFunction?.Invoke(this);
 diff --git a/UIFramework/SUIElements/SUIDropdownListContainer.cs b/UIFramework/SUIElements/SUIDropdownListContainer.cs
-index 055d2e2..85c4109 100644
+index 055d2e2f1a9026f398189c8b121a88d73250ff3f..85c410966274bddbca30f237c0e27fa304a9735d 100644
 --- a/UIFramework/SUIElements/SUIDropdownListContainer.cs
 +++ b/UIFramework/SUIElements/SUIDropdownListContainer.cs
 @@ -41,7 +41,7 @@ public class SUIDropdownListContainer : View
@@ -3892,7 +4083,7 @@ index 055d2e2..85c4109 100644
              BgColor = HoverTimer.Lerp(Color.Transparent, EndBgColor);
              if (_container._currentSelectedLabel == _labelElement._text)
 diff --git a/UIFramework/SUIElements/SUIEditText.cs b/UIFramework/SUIElements/SUIEditText.cs
-index 323c33e..591818d 100644
+index 323c33ec04451f2cfef15307e9856cd04309b96e..591818de51a5d0a6207f7a247592197ccce0c8ae 100644
 --- a/UIFramework/SUIElements/SUIEditText.cs
 +++ b/UIFramework/SUIElements/SUIEditText.cs
 @@ -74,7 +74,7 @@ public class SUIEditText : TimerView
@@ -3905,7 +4096,7 @@ index 323c33e..591818d 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UIFramework/SUIElements/SUIEditableText.cs b/UIFramework/SUIElements/SUIEditableText.cs
-index 3534228..49ce208 100644
+index 3534228b15e36b106f899b56c4812abb16d7bfaf..49ce208497ca5d8b34c94a267116f3ab84c21e18 100644
 --- a/UIFramework/SUIElements/SUIEditableText.cs
 +++ b/UIFramework/SUIElements/SUIEditableText.cs
 @@ -29,7 +29,7 @@ public class SUIEditableText : TimerView
@@ -3936,7 +4127,7 @@ index 3534228..49ce208 100644
          base.DrawSelf(spriteBatch);
          if (!IsWritingText)
 diff --git a/UIFramework/SUIElements/SUIImage.cs b/UIFramework/SUIElements/SUIImage.cs
-index 7354953..021c9c7 100644
+index 735495376b57b5ccc0e0eb68b71386205ea3fb89..021c9c7bf785dffeaeb179c65d17f302a4a902a3 100644
 --- a/UIFramework/SUIElements/SUIImage.cs
 +++ b/UIFramework/SUIElements/SUIImage.cs
 @@ -43,7 +43,7 @@ namespace ImproveGame.UIFramework.SUIElements
@@ -3949,7 +4140,7 @@ index 7354953..021c9c7 100644
              base.DrawSelf(sb);
  
 diff --git a/UIFramework/SUIElements/SUIImageButton.cs b/UIFramework/SUIElements/SUIImageButton.cs
-index dda66bd..02ad289 100644
+index dda66bd80d8c72bf788dea139e7f529b95e512c9..02ad289907f366d095d709fa9d9790a4c8ab8428 100644
 --- a/UIFramework/SUIElements/SUIImageButton.cs
 +++ b/UIFramework/SUIElements/SUIImageButton.cs
 @@ -7,7 +7,7 @@ public class SUIImageButton(Texture2D texture, string hoverText = "", bool setSi
@@ -3962,7 +4153,7 @@ index dda66bd..02ad289 100644
          var imageColor = ImageColor;
          ImageColor = HoverTimer.Lerp(imageColor * 0.4f, imageColor);
 diff --git a/UIFramework/SUIElements/SUIPanel.cs b/UIFramework/SUIElements/SUIPanel.cs
-index 331c664..9139dd1 100644
+index 331c664722513f5acb3653a8a1bf9778e8def477..9139dd1b81e8f23c02664d03e388a0ece77cc3f9 100644
 --- a/UIFramework/SUIElements/SUIPanel.cs
 +++ b/UIFramework/SUIElements/SUIPanel.cs
 @@ -140,7 +140,7 @@ namespace ImproveGame.UIFramework.SUIElements
@@ -3975,7 +4166,7 @@ index 331c664..9139dd1 100644
              Vector2 pos = GetDimensions().Position();
              Vector2 size = GetDimensions().Size();
 diff --git a/UIFramework/SUIElements/SUIPlus.cs b/UIFramework/SUIElements/SUIPlus.cs
-index 365000c..d5f211e 100644
+index 365000c5e66d4c33467c8b90d70a67c6cefabfbe..d5f211e001407c7b595495dd843524bbc2339770 100644
 --- a/UIFramework/SUIElements/SUIPlus.cs
 +++ b/UIFramework/SUIElements/SUIPlus.cs
 @@ -35,7 +35,7 @@ namespace ImproveGame.UIFramework.SUIElements
@@ -3988,7 +4179,7 @@ index 365000c..d5f211e 100644
              var borderColor = HoverTimer.Lerp(PlusBorderColor, PlusBorderHoverColor);
              base.DrawSelf(sb);
 diff --git a/UIFramework/SUIElements/SUIScrollbar2.cs b/UIFramework/SUIElements/SUIScrollbar2.cs
-index 1b82f08..87ac618 100644
+index 1b82f08b2a3293145e130869a0480309dff8e801..87ac6186cf8c4ea14f889596f1764d0949607c4f 100644
 --- a/UIFramework/SUIElements/SUIScrollbar2.cs
 +++ b/UIFramework/SUIElements/SUIScrollbar2.cs
 @@ -159,7 +159,7 @@ public class SUIScrollbar2 : TimerView
@@ -4001,7 +4192,7 @@ index 1b82f08..87ac618 100644
          if (IsBeUsableH || IsBeUsableV)
          {
 diff --git a/UIFramework/SUIElements/SUISlider.cs b/UIFramework/SUIElements/SUISlider.cs
-index f6d043a..12945d1 100644
+index f6d043a00f8905968b16147f7dbbd79771e58e01..12945d16d1c9180fb1c2b47da524dafbf5555588 100644
 --- a/UIFramework/SUIElements/SUISlider.cs
 +++ b/UIFramework/SUIElements/SUISlider.cs
 @@ -66,7 +66,7 @@ namespace ImproveGame.UIFramework.SUIElements
@@ -4014,7 +4205,7 @@ index f6d043a..12945d1 100644
                  base.DrawSelf(spriteBatch);
  
 diff --git a/UIFramework/SUIElements/SUISplitButton.cs b/UIFramework/SUIElements/SUISplitButton.cs
-index 19bac71..0748bdf 100644
+index 19bac71a9a1e04ab9113a4858bb8b4b38cb9fdb5..0748bdfe7514e8b9d64c10f7e4e074526daf6758 100644
 --- a/UIFramework/SUIElements/SUISplitButton.cs
 +++ b/UIFramework/SUIElements/SUISplitButton.cs
 @@ -28,7 +28,7 @@ namespace ImproveGame.UIFramework.SUIElements
@@ -4027,7 +4218,7 @@ index 19bac71..0748bdf 100644
              // base.DrawSelf(spriteBatch);
              var dimension = GetDimensions();
 diff --git a/UIFramework/SUIElements/SUISwitch.cs b/UIFramework/SUIElements/SUISwitch.cs
-index 8f6f006..c7248b5 100644
+index 8f6f006a4886619cbc50b3e6480528ecc9834a16..c7248b5b1641d3305a8742fb2437a2025d98175a 100644
 --- a/UIFramework/SUIElements/SUISwitch.cs
 +++ b/UIFramework/SUIElements/SUISwitch.cs
 @@ -65,7 +65,7 @@ public class SUISwitch : View
@@ -4040,7 +4231,7 @@ index 8f6f006..c7248b5 100644
          Color switchBgColor = _timer.Lerp(UIStyle.SwitchBg, UIStyle.SwitchBgHover);
          Color switchBorderColor = _timer.Lerp(UIStyle.SwitchBorder, UIStyle.SwitchBorderHover);
 diff --git a/UIFramework/SUIElements/SUIText.cs b/UIFramework/SUIElements/SUIText.cs
-index 7084931..fc58db3 100644
+index 708493166a88ccab5ec63bb4c878fcbdb0bc1332..fc58db32b466fa24eea41a2576b9dcc0a61c8a11 100644
 --- a/UIFramework/SUIElements/SUIText.cs
 +++ b/UIFramework/SUIElements/SUIText.cs
 @@ -222,7 +222,7 @@ public class SUIText : TimerView
@@ -4053,7 +4244,7 @@ index 7084931..fc58db3 100644
          base.DrawSelf(spriteBatch);
          var inner = GetInnerDimensions();
 diff --git a/UIFramework/SUIElements/SUITitle.cs b/UIFramework/SUIElements/SUITitle.cs
-index c505725..a6294c1 100644
+index c505725205754d7b00be04caa49f9166fb96b9a9..a6294c1d839f8771f729eaa661787f1678ce0537 100644
 --- a/UIFramework/SUIElements/SUITitle.cs
 +++ b/UIFramework/SUIElements/SUITitle.cs
 @@ -46,7 +46,7 @@ public class SUITitle : View
@@ -4066,7 +4257,7 @@ index c505725..a6294c1 100644
          base.DrawSelf(sb);
          Vector2 innerPos = GetInnerDimensions().Position();
 diff --git a/UIFramework/SUIElements/SUIToggleSwitch.cs b/UIFramework/SUIElements/SUIToggleSwitch.cs
-index 040793d..75c91ad 100644
+index 040793d6253b296b3fc66b50b3419520e48957b6..75c91adf6d322707212bc225e970b235e891b78f 100644
 --- a/UIFramework/SUIElements/SUIToggleSwitch.cs
 +++ b/UIFramework/SUIElements/SUIToggleSwitch.cs
 @@ -67,7 +67,7 @@ public class SUIToggleSwitch : TimerView
@@ -4079,7 +4270,7 @@ index 040793d..75c91ad 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UIFramework/SUIElements/SUITriangleIcon.cs b/UIFramework/SUIElements/SUITriangleIcon.cs
-index ad3d177..ee2284b 100644
+index ad3d177a00067fa6283094eccf97a0172920fd6a..ee2284ba9cadc46c7be0f0d34104c569bc7fe784 100644
 --- a/UIFramework/SUIElements/SUITriangleIcon.cs
 +++ b/UIFramework/SUIElements/SUITriangleIcon.cs
 @@ -32,7 +32,7 @@ namespace ImproveGame.UIFramework.SUIElements
@@ -4092,7 +4283,7 @@ index ad3d177..ee2284b 100644
              var borderColor = HoverTimer.Lerp(TriangleBorderColor, TriangleBorderHoverColor);
              base.DrawSelf(sb);
 diff --git a/UIFramework/UIElements/FishItemSlot.cs b/UIFramework/UIElements/FishItemSlot.cs
-index d315ac4..d7e8eff 100644
+index d315ac4e591c824f2bbd8ede15b86db915b4791c..d7e8effaaf3eb23eb963eda5a63daee3d2527183 100644
 --- a/UIFramework/UIElements/FishItemSlot.cs
 +++ b/UIFramework/UIElements/FishItemSlot.cs
 @@ -76,7 +76,7 @@ internal class FishItemSlot : ModItemSlot
@@ -4105,7 +4296,7 @@ index d315ac4..d7e8eff 100644
          base.DrawSelf(spriteBatch);
  
 diff --git a/UIFramework/UIElements/GIFImage.cs b/UIFramework/UIElements/GIFImage.cs
-index 6cc2833..0186a18 100644
+index 6cc28339e96c393646620c540ed797ce33d72504..0186a182def446a910b20d451caa9c47b0e5761f 100644
 --- a/UIFramework/UIElements/GIFImage.cs
 +++ b/UIFramework/UIElements/GIFImage.cs
 @@ -48,7 +48,7 @@ namespace ImproveGame.UIFramework.UIElements
@@ -4118,7 +4309,7 @@ index 6cc2833..0186a18 100644
              var dimensions = GetDimensions();
              var origin = new Vector2(Texture.Width, Texture.Height) / 2f;
 diff --git a/UIFramework/UIElements/LifeformTab.cs b/UIFramework/UIElements/LifeformTab.cs
-index eb83c3e..0c6f1bd 100644
+index eb83c3ec0404b4015905a1b012e9ab6770f7fe53..0c6f1bd559a3f544f0894bdf3269dd06ce24f775 100644
 --- a/UIFramework/UIElements/LifeformTab.cs
 +++ b/UIFramework/UIElements/LifeformTab.cs
 @@ -31,7 +31,7 @@ namespace ImproveGame.UIFramework.UIElements
@@ -4131,7 +4322,7 @@ index eb83c3e..0c6f1bd 100644
              base.DrawSelf(spriteBatch);
  
 diff --git a/UIFramework/UIElements/ModIconTextButton.cs b/UIFramework/UIElements/ModIconTextButton.cs
-index 7eb199e..75dc22d 100644
+index 7eb199e870b1fbefa5ab0c38b685d8de3ed483c7..75dc22dead748a30278a7160d93bd10f60630be4 100644
 --- a/UIFramework/UIElements/ModIconTextButton.cs
 +++ b/UIFramework/UIElements/ModIconTextButton.cs
 @@ -56,7 +56,7 @@
@@ -4144,7 +4335,7 @@ index 7eb199e..75dc22d 100644
              if (_hovered)
              {
 diff --git a/UIFramework/UIElements/ModImageButton.cs b/UIFramework/UIElements/ModImageButton.cs
-index e73343c..bcc111b 100644
+index e73343ccb6dd14c6dc2f0153736eb4c5977e8f6a..bcc111be8f0b469a664b45264724d350924e206b 100644
 --- a/UIFramework/UIElements/ModImageButton.cs
 +++ b/UIFramework/UIElements/ModImageButton.cs
 @@ -73,7 +73,7 @@
@@ -4157,7 +4348,7 @@ index e73343c..bcc111b 100644
              CalculatedStyle dimensions = GetDimensions();
  
 diff --git a/UIFramework/UIElements/ModItemGrid.cs b/UIFramework/UIElements/ModItemGrid.cs
-index a7a487e..77b82ab 100644
+index a7a487e11011be2c88c2da4760c9faf4f2000c8d..77b82abd56cadb1e4f5668639b1be4aa3ca58a77 100644
 --- a/UIFramework/UIElements/ModItemGrid.cs
 +++ b/UIFramework/UIElements/ModItemGrid.cs
 @@ -57,7 +57,7 @@ namespace ImproveGame.UIFramework.UIElements
@@ -4170,7 +4361,7 @@ index a7a487e..77b82ab 100644
              if (-Scrollbar.BarTop == ItemList.Top.Pixels)
              {
 diff --git a/UIFramework/UIElements/ModItemList.cs b/UIFramework/UIElements/ModItemList.cs
-index c99a4f4..68f0852 100644
+index c99a4f483d86b29bb40cee8b4d80b46bd6483a64..68f0852affc2cd6be3e38ebe27036433a53969a8 100644
 --- a/UIFramework/UIElements/ModItemList.cs
 +++ b/UIFramework/UIElements/ModItemList.cs
 @@ -58,7 +58,7 @@ namespace ImproveGame.UIFramework.UIElements
@@ -4183,20 +4374,22 @@ index c99a4f4..68f0852 100644
              CalculatedStyle dimensions1 = Parent.GetDimensions();
              var position1 = dimensions1.Position();
 diff --git a/UIFramework/UIElements/ModItemSlot.cs b/UIFramework/UIElements/ModItemSlot.cs
-index fa6a459..3dd45da 100644
+index fa6a459e9fa30d164ad1bd818ebc8274c4843a97..8ca310dbabe58863329c70490b8b8773812462b4 100644
 --- a/UIFramework/UIElements/ModItemSlot.cs
 +++ b/UIFramework/UIElements/ModItemSlot.cs
-@@ -106,7 +106,7 @@ namespace ImproveGame.UIFramework.UIElements
+@@ -105,8 +105,8 @@ namespace ImproveGame.UIFramework.UIElements
+                 //}
              }
          }
-         internal static Item[] singleSlotArray;
+-        internal static Item[] singleSlotArray;
 -        public override void DrawSelf(SpriteBatch spriteBatch)
++        internal static Item[] singleSlotArray = new Item[1];
 +        protected override void DrawSelf(SpriteBatch spriteBatch)
          {
              if (Item is null)
              {
 diff --git a/UIFramework/UIElements/RoundButton.cs b/UIFramework/UIElements/RoundButton.cs
-index 4c142c0..8dfde55 100644
+index 4c142c0a00cd7e285ce3675300224677aa5d9dac..8dfde55ff82d68798ed81642f27cba290efca5ae 100644
 --- a/UIFramework/UIElements/RoundButton.cs
 +++ b/UIFramework/UIElements/RoundButton.cs
 @@ -58,7 +58,7 @@ public class RoundButton : UIElement
@@ -4209,7 +4402,7 @@ index 4c142c0..8dfde55 100644
          CalculatedStyle dimensions = GetDimensions();
  
 diff --git a/UIFramework/UIElements/StructurePreviewPanel.cs b/UIFramework/UIElements/StructurePreviewPanel.cs
-index d04622a..505c71a 100644
+index d04622a6c5750112228e0bc1ac3854681b4e18e5..505c71a61d8fe49d4c5fe3904210dcf71cbf2516 100644
 --- a/UIFramework/UIElements/StructurePreviewPanel.cs
 +++ b/UIFramework/UIElements/StructurePreviewPanel.cs
 @@ -24,7 +24,7 @@ namespace ImproveGame.UIFramework.UIElements
@@ -4222,7 +4415,7 @@ index d04622a..505c71a 100644
              if (string.IsNullOrEmpty(FilePath) || !File.Exists(FilePath) || PreviewRenderer.UIPreviewTarget is null)
                  return;
 diff --git a/build.txt b/build.txt
-index d48cb35..e88941a 100644
+index d48cb355546d33fc8588441729b1e0f98b77669a..e88941aa390fba01976953f75044ceb000c6b5d7 100644
 --- a/build.txt
 +++ b/build.txt
 @@ -1,8 +1,8 @@
@@ -22771,25 +22964,3 @@ Xw|k%>%FtoYN%^;P`fmpR2YcWj7B4p{
 literal 0
 HcmV?d00001
 
-diff --git a/Content/Tiles/TEAutofisher.cs b/Content/Tiles/TEAutofisher.cs
-index 8e4c2382c82a404e0f03f3c2a5346b158113312d..b0a83ace7a9eb453051e62476355f19240c6471c 100644
---- a/Content/Tiles/TEAutofisher.cs
-+++ b/Content/Tiles/TEAutofisher.cs
-@@ -379,6 +379,8 @@ public class TEAutofisher : ModTileEntity
-             tileCounter.FargosFountainSupport(_disguisedPlayer);
- 
-             // AssemblyPublicizer 使得 FishingCheck_RollItemDrop 可以直接访问
-+            // 1.4.5 reads the attempt and the biome from this shared context, which only a real bobber fills in
-+            _disguisedProjectile.PrepareFishingContext(Projectile._context, fisher);
-             _disguisedProjectile.FishingCheck_RollItemDrop(ref fisher);
- 
-             var sonar = new AdvancedPopupRequest();
-@@ -520,6 +522,8 @@ public class TEAutofisher : ModTileEntity
-             fisher.heightLevel = 4;
-         }
- 
-+        // 1.4.5 decides junk before the roll
-+        fisher.junk = Main.rand.Next(50) > fisher.fishingLevel && Main.rand.Next(50) > fisher.fishingLevel && fisher.waterTilesCount < fisher.waterNeededToFish;
-         FishingCheck_RollDropLevels(player, fisher.fishingLevel, out fisher.common, out fisher.uncommon,
-             out fisher.rare, out fisher.veryrare, out fisher.legendary, out fisher.crate);
-         // FishingCheck_ProbeForQuestFish(ref fisher);
