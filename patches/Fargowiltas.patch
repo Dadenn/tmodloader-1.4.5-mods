@@ -1,3 +1,46 @@
+diff --git a/Common/FargoPlayer.cs b/Common/FargoPlayer.cs
+index af2dbb2b84d74dfafa11cb8e47733156332278fd..0e3b9413bc8665e620a000f629af4232bfe622b1 100644
+--- a/Common/FargoPlayer.cs
++++ b/Common/FargoPlayer.cs
+@@ -155,6 +155,11 @@ public override void Initialize()
+         ItemHasBeenOwned = ItemID.Sets.Factory.CreateBoolSet(false);
+         SacrificeCount = FargoItemSets.SacrificeCountDefault.Clone() as int[];
+         SacrificeCountCache = [];
++
++        // A character without Fargo's save data never gets LoadData, and the Dye Trader's shop reads every tag
++        FirstDyeIngredients = [];
++        foreach (string tag in tags)
++            FirstDyeIngredients[tag] = false;
+     }
+     public override void Load()
+     {
+@@ -713,7 +718,7 @@ public override void PostUpdate()
+         {
+             if (Player.itemTime == 0 && Player.itemAnimation == 0)
+             {
+-                //Player.selectedItem = originalSelectedItem; Porting Note: Player.selectedItem was made readonly. investigate.
++                Player.selectedItemState.Select(originalSelectedItem);
+                 autoRevertSelectedItem = false;
+             }
+         }
+@@ -789,8 +794,15 @@ public void QuickUseItemAt(int index, bool use = true)
+         {
+             originalSelectedItem = Player.selectedItem;
+             autoRevertSelectedItem = true;
+-            //Player.selectedItem was made read-only. todo: investigate
+-            //Player.selectedItem = index;
++            // 1.4.5: Select only queues the change, Update applies it unless another item is still in use
++            Player.selectedItemState.Select(index);
++            Player.selectedItemState.Update();
++            if (Player.selectedItem != index)
++            {
++                Player.selectedItemState.Select(originalSelectedItem);
++                autoRevertSelectedItem = false;
++                return;
++            }
+             Player.controlUseItem = true;
+             if (use && CombinedHooks.CanUseItem(Player, Player.inventory[Player.selectedItem]))
+             {
 diff --git a/Common/Systems/AutoReforge.cs b/Common/Systems/AutoReforge.cs
 index b1ff427b2ea575588ee815315afda8ee96afc038..0fd2b063fed7d439459a5cf968b78b5a6ef73b00 100644
 --- a/Common/Systems/AutoReforge.cs

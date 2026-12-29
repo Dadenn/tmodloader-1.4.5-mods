@@ -69,4 +69,12 @@ The version number is still 3.4.0.1, so download it again if you have an earlier
 - Tested in single player and on a private server; save and quit only in single player.
 - Not working on servers: putting items into chests through the Chizard's search window. It is left off there because it could overwrite another player's item.
 
+**28 December 2026, Fargowiltas Dye Trader and Home key fix**
+
+The version number is still 3.4.0.1, so download it again if you have an earlier copy.
+
+- The Dye Trader's shop opens for a character that has never been saved with Fargowiltas. Before, it failed with an error.
+- The Home key uses your recall potion or mirror instead of the item in your hand. It does nothing while you are still swinging an item.
+- Tested on a private server.
+
 Everyone who plays together needs the same versions. Usable items were tested on a private server and the main Fargowiltas fixes also in single player.
