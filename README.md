@@ -77,4 +77,13 @@ The version number is still 3.4.0.1, so download it again if you have an earlier
 - The Home key uses your recall potion or mirror instead of the item in your hand. It does nothing while you are still swinging an item.
 - Tested on a private server.
 
+**29 December 2026, fishing machines in different places**
+
+The ImproveGame version number is still 1.8.3.1, so download it again if you have an earlier copy.
+
+- Each fishing machine (Autofisher) catches the fish of the biome it stands in. Before, every machine used the biome the player was in.
+- On servers, machines far away from the players catch fish too. Before, they caught nothing.
+- On servers, the machine window shows the right amount after part of a stack went into a chest.
+- Tested with five machines in single player and on a private server with one player.
+
 Everyone who plays together needs the same versions. Usable items were tested on a private server and the main Fargowiltas fixes also in single player.
