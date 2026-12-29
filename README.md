@@ -60,4 +60,13 @@ The version numbers are unchanged (Magic Storage 0.7.0.11, Fargowiltas 3.4.0.1),
 - Fargowiltas: the World Token works on servers. Before, right-clicking it could kick the player and leave the character in Journey mode. The server now changes the world and all players together. Tested with one player on a private server, and in single player.
 - Everyone on a server needs this Fargowiltas file, because it adds a network message.
 
+**28 December 2026, Fargowiltas reforge fix**
+
+The version number is still 3.4.0.1, so download it again if you have an earlier copy.
+
+- The Goblin Tinkerer's reforge window (the "Automatic Reforge" one) accepts items again. Closing it gives the item back with the modifier you paid for, and saving and quitting with an item inside returns it to your bag.
+- The Potion Cooler's add slot accepts potions again.
+- Tested in single player and on a private server; save and quit only in single player.
+- Not working on servers: putting items into chests through the Chizard's search window. It is left off there because it could overwrite another player's item.
+
 Everyone who plays together needs the same versions. Usable items were tested on a private server and the main Fargowiltas fixes also in single player.

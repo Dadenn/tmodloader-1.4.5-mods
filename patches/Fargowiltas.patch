@@ -1,3 +1,17 @@
+diff --git a/Common/Systems/AutoReforge.cs b/Common/Systems/AutoReforge.cs
+index b1ff427b2ea575588ee815315afda8ee96afc038..0fd2b063fed7d439459a5cf968b78b5a6ef73b00 100644
+--- a/Common/Systems/AutoReforge.cs
++++ b/Common/Systems/AutoReforge.cs
+@@ -50,6 +50,9 @@ public override void OnItemSwap(ref Item oldItem, ref Item newItem)
+ 
+     public override bool CanAcceptItem(Item item) => item.CanHavePrefixes();
+ 
++    // same as the vanilla reforge slot: only takes items with prefixes, one at a time
++    public override int SlotContext => ItemSlot.Context.PrefixItem;
++
+     public void Reforge(Item item)
+     {
+         Player player = Main.LocalPlayer;
 diff --git a/Common/Systems/Recipes/BannerRecipeSystem.cs b/Common/Systems/Recipes/BannerRecipeSystem.cs
 index 0427d4c58ba7c5dca405888047f5fd4141b954e4..96ba6bc84d0cd4120fca448e21736d841b7d593d 100644
 --- a/Common/Systems/Recipes/BannerRecipeSystem.cs
@@ -141,6 +155,29 @@ index e94cff199203d53fc4886c6eb2d127a0ec10b7fb..edc54095cedfd330bc6779a1076fad91
          CreateCrateRecipe(ItemID.BoneWelder, FargoRecipeGroups.AnyDungeonCrate, 3, -1, ItemID.GoldenKey);
          CreateCrateRecipe(ItemID.AlchemyTable, FargoRecipeGroups.AnyDungeonCrate, 3, -1, ItemID.GoldenKey);
          CreateCrateRecipe(ItemID.BewitchingTable, FargoRecipeGroups.AnyDungeonCrate, 3, -1, ItemID.GoldenKey);
+diff --git a/Common/Systems/UIManagerSystem.cs b/Common/Systems/UIManagerSystem.cs
+index 225482c3ba092383c6b66b53cb2758f3e6234d22..773814bfb5a8b9882a778b477bf7def9bb660e1b 100644
+--- a/Common/Systems/UIManagerSystem.cs
++++ b/Common/Systems/UIManagerSystem.cs
+@@ -1,4 +1,6 @@
+ ﻿using Fargowiltas.Content.UI;
++using Fargowiltas.Content.UI.PotionBag;
++using Fargowiltas.Content.UI.SquirrelUI;
+ using Microsoft.Xna.Framework;
+ using System.Collections.Generic;
+ using Terraria.ModLoader;
+@@ -16,4 +18,11 @@ public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)
+     {
+         FargoUIManager.ModifyInterfaceLayers(layers);
+     }
++    public override void PreSaveAndQuit()
++    {
++        // closing these returns the item in their slot before the player is saved
++        FargoUIManager.Close<AutoReforgeUI>();
++        FargoUIManager.Close<PotionBagUI>();
++        FargoUIManager.Close<SquirrelUI>();
++    }
+ }
 diff --git a/Content/Items/Ammo/CoinBags.cs b/Content/Items/Ammo/CoinBags.cs
 index 3d6ce421381b661a5c9a4762ac9b9950360a6de2..f62c8cc6d7ff65a28a46ef1fe0ff38d7f20796a3 100644
 --- a/Content/Items/Ammo/CoinBags.cs
@@ -2247,6 +2284,67 @@ index faf438c861f0760594a1f937ed3e8af4c3a24c14..a98b9569abba42b7bb6549d56b08675b
          }
          else
          {
+diff --git a/Content/UI/ChizardSearchBar.cs b/Content/UI/ChizardSearchBar.cs
+index 7fc6e322b91827ab03af03f018c99d0b7074926e..e7715d4c84280c8aaad19a13e917c7bec8cb484a 100644
+--- a/Content/UI/ChizardSearchBar.cs
++++ b/Content/UI/ChizardSearchBar.cs
+@@ -100,6 +100,9 @@ public override void Update(GameTime gameTime)
+             Main.LocalPlayer.mouseInterface = true;
+         }
+ 
++        // The server is never asked before a chest slot is overwritten, so in multiplayer this could delete an item someone else just stored.
++        ItemInsert.Unchangable = Main.netMode == NetmodeID.MultiplayerClient;
++
+         if (ItemInsert.HasItem)
+         {
+             //x = chest, y = item slot
+diff --git a/Content/UI/FargoItemSlot.cs b/Content/UI/FargoItemSlot.cs
+index c640a90850a7660d175a42b54f0c21d78beb3a39..7b99b347267f31b885fa96e068f90c2d149b4c6b 100644
+--- a/Content/UI/FargoItemSlot.cs
++++ b/Content/UI/FargoItemSlot.cs
+@@ -51,12 +51,11 @@ public void HandleItem()
+         if (!Unchangable && canAccept)
+         {
+             Item oldItem = _item.Clone();
+-            bool leftClick = Main.mouseLeftRelease && Main.mouseLeft;
+-            if (leftClick)
+-            {   
+-                //ItemSlot.LeftClick(ref _item); // porting note: the input was changed to be an array instead of item singular. investigate
+-            }
+-            //ItemSlot.RightClick(ref _item);
++            // 1.4.5: ItemSlot clicks only take an array now, so the item goes through a one-slot array.
++            Item[] slot = [_item];
++            ItemSlot.LeftClick(slot, SlotContext);
++            ItemSlot.RightClick(slot, SlotContext);
++            _item = slot[0];
+             if (_item.IsNotSameTypePrefixAndStack(oldItem))
+             {
+                 OnItemSwap(ref oldItem, ref _item);
+@@ -165,8 +164,10 @@ public void ReturnItemToPlayer()
+         if (!HasItem)
+             return;
+ 
+-        Main.LocalPlayer.QuickSpawnItem(new EntitySource_WorldEvent(), _item.Clone().type, _item.stack);
+-        _item.TurnToAir();
++        // Give back this exact item. Spawning a new one of the same type would replace its prefix with a random one.
++        Item item = _item;
++        _item = new Item();
++        Main.LocalPlayer.GetOrDropItem(item, GetItemSettings.ReturnItemFromSlot);
+     }
+ 
+     /// <summary>
+@@ -213,6 +214,11 @@ public void TransformItem(int type, int stack = 1, int prefix = 0)
+     #endregion
+ 
+     #region Virtual Methods
++    /// <summary>
++    /// The <see cref="ItemSlot.Context"/> used for clicks on this slot.
++    /// </summary>
++    public virtual int SlotContext => ItemSlot.Context.InventoryItem;
++
+     /// <summary>
+     /// Allows you to draw thing behind this item slot, or to modify the way this item slot is drawn. Return <see langword="false"/> to prevent the default drawing of this item slot.
+     /// <para/> Returns <see langword="true"/> by default.
 diff --git a/Fargowiltas.cs b/Fargowiltas.cs
 index 00f2734b4ca78b07f6f0c6cb8c2236feb5344c98..8a3ee86dbc30a929252d2102be1f7ba7ec26f4b2 100644
 --- a/Fargowiltas.cs
