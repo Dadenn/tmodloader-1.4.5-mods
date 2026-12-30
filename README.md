@@ -98,4 +98,12 @@ The version number is still 3.4.0.1, so download it again if you have an earlier
 - The Torch God option no longer turns torches purple underground. Torches that already changed stay purple until you replace them.
 - The cooler was tested in single player and with two players on a private server.
 
+**29 December 2026, Crate Potion in fishing machines**
+
+The ImproveGame version number is still 1.8.3.1, so download it again if you have an earlier copy.
+
+- A Crate Potion on the closest player now raises a fishing machine's crate chance from 10% to 25%, the same as normal fishing in 1.4.5. Before, it only reached 20%.
+- The machine's catch odds were compared with normal fishing, and every filter was tested, in single player and on a private server with one player.
+- Clicking an item in the Filter Catches window blocks it.
+
 Everyone who plays together needs the same versions. Usable items were tested on a private server and the main Fargowiltas fixes also in single player.

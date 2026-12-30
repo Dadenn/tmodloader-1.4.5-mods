@@ -527,7 +527,7 @@ index 3931fb45d0ac6f1f51b71621b161268559b62822..0f33f557e2db890c021a191e5251f09f
              if (Projectile.ai[2] < 0)
              {
 diff --git a/Content/Tiles/TEAutofisher.cs b/Content/Tiles/TEAutofisher.cs
-index 8e4c2382c82a404e0f03f3c2a5346b158113312d..d5aaa0594c697bc378e21650b5e219ad8a5a75b1 100644
+index 8e4c2382c82a404e0f03f3c2a5346b158113312d..b9e692401f46e1be34572fe93c9a637d25156908 100644
 --- a/Content/Tiles/TEAutofisher.cs
 +++ b/Content/Tiles/TEAutofisher.cs
 @@ -334,19 +334,13 @@ public class TEAutofisher : ModTileEntity
@@ -615,6 +615,15 @@ index 8e4c2382c82a404e0f03f3c2a5346b158113312d..d5aaa0594c697bc378e21650b5e219ad
  
          // 必须是消耗了，也就是真的能存 | TryConsumeBait返回true表示鱼饵消耗了
          if (item.stack != oldStack)
+@@ -777,7 +766,7 @@ public class TEAutofisher : ModTileEntity
+         int legendaryChance = 150 * 30 / fishingLevel;
+         int crateChance = 10;
+         if (closetPlayer.cratePotion)
+-            crateChance += 10;
++            crateChance += 15; // same as normal fishing in 1.4.5
+ 
+         if (commonChance < 2)
+             commonChance = 2;
 @@ -1001,11 +990,8 @@ public class TEAutofisher : ModTileEntity
                  // 必须是消耗了，也就是真的能存 | TryConsumeBait返回true表示鱼饵消耗了
                  if (item.stack != oldStack)
