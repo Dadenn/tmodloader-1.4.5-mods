@@ -86,4 +86,16 @@ The ImproveGame version number is still 1.8.3.1, so download it again if you hav
 - On servers, the machine window shows the right amount after part of a stack went into a chest.
 - Tested with five machines in single player and on a private server with one player.
 
+**29 December 2026, Fargowiltas Potion Cooler and torch fix**
+
+The version number is still 3.4.0.1, so download it again if you have an earlier copy. Everyone on a server needs this file.
+
+- Potion Cooler: one player carrying a cooler gives the stored buffs to everyone in the world. Before, each player needed their own. Each player can still untick buffs for themselves.
+- It also takes Slice of Cake, Bewitching Table, War Table, campfires, Heart Lantern, Star in a Bottle, Sunflower, Bast Statue, Sharpening Station, Ammo Box, Crystal Ball and Alchemy Flask. One of each is enough; potions and food still need 30.
+- Potions are no longer lost on servers when two stacks go in quickly or two players add the same potion at once.
+- Clicks in the cooler window no longer reach the buttons behind it, and the search text stays when another player adds something.
+- Only the best stored food is used. Candles, Marshmallow and Bottled Honey are not accepted.
+- The Torch God option no longer turns torches purple underground. Torches that already changed stay purple until you replace them.
+- The cooler was tested in single player and with two players on a private server.
+
 Everyone who plays together needs the same versions. Usable items were tested on a private server and the main Fargowiltas fixes also in single player.

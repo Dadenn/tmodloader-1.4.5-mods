@@ -1,5 +1,5 @@
 diff --git a/Common/FargoPlayer.cs b/Common/FargoPlayer.cs
-index af2dbb2b84d74dfafa11cb8e47733156332278fd..0e3b9413bc8665e620a000f629af4232bfe622b1 100644
+index af2dbb2b84d74dfafa11cb8e47733156332278fd..8d1b76950c8585967e3c20ff8c0a48ece38d7072 100644
 --- a/Common/FargoPlayer.cs
 +++ b/Common/FargoPlayer.cs
 @@ -155,6 +155,11 @@ public override void Initialize()
@@ -14,7 +14,23 @@ index af2dbb2b84d74dfafa11cb8e47733156332278fd..0e3b9413bc8665e620a000f629af4232
      }
      public override void Load()
      {
-@@ -713,7 +718,7 @@ public override void PostUpdate()
+@@ -520,8 +525,13 @@ public override void PostUpdateBuffs()
+                 Player.buffImmune[potToggle.BuffID] = true;
+             }*/
+         }
+-        if (PotionCooler)
+-            PotionBagSystem.ApplyCoolerBuffs(Player);
++        // Stored potions work for everybody as long as someone carries a cooler
++        if (Player.whoAmI == Main.myPlayer && !Main.dedServ)
++        {
++            if (PotionBagSystem.AnyoneHasCooler())
++                PotionBagSystem.ApplyCoolerBuffs(Player);
++            PotionBagSystem.RemoveEndedPlacedBuffs(Player);
++        }
+     }
+     public override void DrawEffects(PlayerDrawSet drawInfo, ref float r, ref float g, ref float b, ref float a, ref bool fullBright)
+     {
+@@ -713,7 +723,7 @@ public override void PostUpdate()
          {
              if (Player.itemTime == 0 && Player.itemAnimation == 0)
              {
@@ -23,7 +39,7 @@ index af2dbb2b84d74dfafa11cb8e47733156332278fd..0e3b9413bc8665e620a000f629af4232
                  autoRevertSelectedItem = false;
              }
          }
-@@ -789,8 +794,15 @@ public void QuickUseItemAt(int index, bool use = true)
+@@ -789,8 +799,15 @@ public void QuickUseItemAt(int index, bool use = true)
          {
              originalSelectedItem = Player.selectedItem;
              autoRevertSelectedItem = true;
@@ -55,6 +71,362 @@ index b1ff427b2ea575588ee815315afda8ee96afc038..0fd2b063fed7d439459a5cf968b78b5a
      public void Reforge(Item item)
      {
          Player player = Main.LocalPlayer;
+diff --git a/Common/Systems/PotionBagSystem.cs b/Common/Systems/PotionBagSystem.cs
+index 6febbe5aad827406ff78bcdf343308a06a87a655..b022f2c3fb351466472b4a3bc302e76cebb820f4 100644
+--- a/Common/Systems/PotionBagSystem.cs
++++ b/Common/Systems/PotionBagSystem.cs
+@@ -1,4 +1,7 @@
+ ﻿using Fargowiltas.Common.Configs;
++using Fargowiltas.Common.Systems.Collections;
++using Fargowiltas.Content.Items.Summons;
++using Microsoft.Xna.Framework;
+ using System.Collections.Generic;
+ using System.IO;
+ using System.Linq;
+@@ -67,11 +70,116 @@ public override void NetReceive(BinaryReader reader)
+             int count = reader.ReadInt32();
+             newList[id] = count;
+         }
++        // This arrives with every world update, so only refresh an open window when something really changed.
++        bool changed = newList.Count != _potions.Count || newList.Any(p => !_potions.TryGetValue(p.Key, out int old) || old != p.Value);
+         _potions = newList;
+-        Main.LocalPlayer.FargoMutant().NeedRefreshCooler = true;
++        if (changed)
++            Main.LocalPlayer.FargoMutant().NeedRefreshCooler = true;
+     }
+     #endregion
+ 
++    /// <summary>
++    /// Things that are placed instead of drunk, and the buff they give. Extends <see cref="FargoItemSets.BuffStation"/>, which also controls other features.
++    /// </summary>
++    private static readonly Dictionary<int, int> PlacedBuffs = new()
++    {
++        [ItemID.SliceOfCake] = BuffID.SugarRush,
++        [ItemID.DeadCellsPotionStation] = 366, // Alchemist's buff of that station
++        [ItemID.HeartLantern] = BuffID.HeartLamp,
++        [ItemID.StarinaBottle] = BuffID.StarInBottle,
++        [ItemID.Sunflower] = BuffID.Sunflower,
++        [ItemID.CatBast] = BuffID.CatBast,
++    };
++
++    /// <summary>
++    /// Whether this item is placed in the world to give its buff. One is enough for these, since a placed one is never used up.
++    /// </summary>
++    public static bool IsPlacedBuff(Item item) => PlacedBuffOf(item) > 0;
++
++    private static int PlacedBuffOf(Item item)
++    {
++        if (item.IsAir)
++            return 0;
++        if (FargoItemSets.BuffStation[item.type] > 0)
++            return FargoItemSets.BuffStation[item.type];
++        if (PlacedBuffs.TryGetValue(item.type, out int buff))
++            return buff;
++        return item.createTile >= 0 && TileID.Sets.Campfires[item.createTile] ? BuffID.Campfire : 0;
++    }
++
++    /// <summary>
++    /// The buff this item gives from the Potion Cooler, or 0 if it can't be stored.
++    /// </summary>
++    public static int StoredBuff(Item item)
++    {
++        if (item.IsAir)
++            return 0;
++        int placed = PlacedBuffOf(item);
++        if (placed > 0)
++            return placed;
++        return item.buffType > 0 && item.buffTime >= 60 * 60 * 2 && item.ModItem is not BaseSpawnBooster ? item.buffType : 0;
++    }
++
++    public static int StoredBuff(int type) => ContentSamples.ItemsByType.TryGetValue(type, out Item item) ? StoredBuff(item) : 0;
++
++    /// <summary>
++    /// How many of the given item have to be stored before it works.
++    /// </summary>
++    public static int RequiredAmount(int type) => ContentSamples.ItemsByType.TryGetValue(type, out Item item) && IsPlacedBuff(item) ? 1 : MaxPotions;
++
++    /// <summary>
++    /// Whether anyone in the world carries a Potion Cooler. The stored potions belong to the world, so one cooler is enough for everybody.
++    /// </summary>
++    public static bool AnyoneHasCooler()
++    {
++        foreach (Player player in Main.ActivePlayers)
++        {
++            if (player.FargoMutant().PotionCooler)
++                return true;
++        }
++        return false;
++    }
++
++    /// <summary>
++    /// Stores as much of the held item as fits and lowers its stack.
++    /// </summary>
++    /// <returns>Whether anything was stored</returns>
++    public static bool TryStore(Item item)
++    {
++        if (StoredBuff(item) == 0 || !CanConsumePotion(item.type, item.stack, out int amount, out int leftover))
++            return false;
++
++        int type = item.type;
++        if (leftover > 0)
++            item.stack = leftover;
++        else
++            item.TurnToAir();
++
++        // Counted here right away as well: otherwise a second stack stored before the server answers would be lost.
++        AddPotion(type, amount);
++        if (Main.netMode == NetmodeID.MultiplayerClient)
++            FargoNet.AddPotionToPotionBag(type, amount);
++        return true;
++    }
++
++    /// <summary>
++    /// Server side of <see cref="TryStore"/>. Hands back what doesn't fit, which happens when two players store the same potion at once.
++    /// </summary>
++    public static void ReceiveStore(int type, int count, int fromWho)
++    {
++        if (StoredBuff(type) == 0 || count <= 0)
++            return;
++        int stored = PotionRequiresMore(type, out int needed) ? System.Math.Min(count, needed) : 0;
++        if (stored > 0)
++            AddPotion(type, stored);
++        if (count > stored)
++        {
++            Player player = Main.player[fromWho];
++            Item.NewItem(player.GetSource_Misc("PotionCooler"), player.Center, type, count - stored);
++        }
++        NetMessage.SendData(MessageID.WorldData);
++    }
++
+     /// <summary>
+     /// Checks whether the potion of the given type has the full amount needed or not.
+     /// </summary>
+@@ -81,9 +189,9 @@ public override void NetReceive(BinaryReader reader)
+     public static bool PotionRequiresMore(int itemID, out int remainingNeeded)
+     {
+         if (_potions.TryGetValue(new(itemID), out int current))
+-            remainingNeeded = MaxPotions - current;
++            remainingNeeded = RequiredAmount(itemID) - current;
+         else
+-            remainingNeeded = MaxPotions;
++            remainingNeeded = RequiredAmount(itemID);
+         return remainingNeeded > 0;
+     }
+ 
+@@ -114,10 +222,31 @@ public static void ApplyCoolerBuffs(Player player)
+         FargoPlayer fargoPlayer = player.FargoMutant();
+         fargoPlayer.ActiveFlask = -1;
+ 
++        if (!BuffsAllowed)
++            return;
++
++        int food = 0;
+         foreach (var potion in PotionBagSystem.Potions)
+         {
+-            PotionBagSystem.TryApplyBuff(potion.Key.Type, player);
++            int type = potion.Key.Type;
++            int buff = StoredBuff(type);
++            if (buff == 0 || potion.Value < RequiredAmount(type))
++                continue;
++
++            if (BuffID.Sets.IsFedState[buff])
++            {
++                // Only the best stored food counts: each food removes the one before it
++                fargoPlayer.ActivePotions.Add(buff);
++                if (IsToggledOn(player, buff) && FoodTier(buff) > FoodTier(food))
++                    food = buff;
++            }
++            else if (IsPlacedBuff(ContentSamples.ItemsByType[type]))
++                ApplyPlacedBuff(player, buff);
++            else
++                TryApplyBuff(type, player, MaxPotions);
+         }
++        if (food != 0)
++            ApplyFood(player, food);
+ 
+         // update potion toggler
+         foreach (var potToggle in PotionToggleLoader.LoadedToggles.Values)
+@@ -144,8 +273,7 @@ public static bool TryGetCount(int type, out int count)
+         ItemDefinition def = new(type);
+         if (_potions.TryGetValue(def, out count))
+         {
+-            if (count > MaxPotions)
+-                _potions[def] = count = MaxPotions;
++            count = System.Math.Min(count, RequiredAmount(type));
+             return true;
+         }
+         count = 0;
+@@ -156,7 +284,7 @@ public static bool TryGetCount(int type, out int count)
+     /// Whether there are any completed potions within the Potion Cooler
+     /// </summary>
+     /// <returns></returns>
+-    public static bool AnyCompletedPotions => Potions.Any(p => p.Value >= MaxPotions);
++    public static bool AnyCompletedPotions => Potions.Any(p => p.Value >= RequiredAmount(p.Key.Type));
+ 
+ 
+     /// <summary>
+@@ -194,10 +322,11 @@ public static void TryApplyBuff(int type, Player player)
+ 
+     public static void TryApplyBuff(int type, Player player, int count)
+     {
++        // Toggles are only known for your own player; the game itself tells the server and the others which buffs you have
++        if (player.whoAmI != Main.myPlayer || Main.dedServ || type <= ItemID.None || count < MaxPotions)
++            return;
+         Item item = new(type);
+-        if (item.IsAir || !FargoServerConfig.Instance.PotionCooler ||
+-            (FargoServerConfig.Instance.UnlimitedPotionBuffs is UnlimitedBuffSelections.BossOnly &&
+-            !FargoUtils.AnyBossAlive()))
++        if (item.IsAir || !BuffsAllowed)
+             return;
+ 
+         if (count >= MaxPotions && item.buffType != 0 && item.buffTime >= 60 * 60 * 2)
+@@ -214,12 +343,99 @@ public static void TryApplyBuff(int type, Player player, int count)
+                     else
+                         return;
+                 }
++                if (BuffID.Sets.IsFedState[item.buffType])
++                {
++                    ApplyFood(player, item.buffType);
++                    return;
++                }
+                 int duration = item.buffType == BuffID.Lucky ? item.buffTime : 2;
+-                player.AddBuff(item.buffType, duration);
++                GiveBuff(player, item.buffType, duration);
+             }
+         }
+     }
+ 
++    private static bool BuffsAllowed => FargoServerConfig.Instance.PotionCooler &&
++        (FargoServerConfig.Instance.UnlimitedPotionBuffs is not UnlimitedBuffSelections.BossOnly || FargoUtils.AnyBossAlive());
++
++    private static bool IsToggledOn(Player player, int buff) => player.FargoMutant().PotionToggler.Toggles.Any(t => t.Value.BuffID == buff && t.Value.ToggleBool);
++
++    // With every buff slot taken the game throws out an old buff to fit a new one, which would remove minions and make buffs flicker.
++    // Some slots are therefore left for the player.
++    private const int ReservedBuffSlots = 5;
++
++    private static void GiveBuff(Player player, int buff, int time)
++    {
++        if (player.HasBuff(buff) || player.CountBuffs() < Player.MaxBuffs - ReservedBuffSlots)
++            player.AddBuff(buff, time);
++    }
++
++    // Buffs like Bewitched never run out by themselves, so the ones that came from the cooler have to be taken away again
++    private static readonly HashSet<int> _placedGiven = [];
++    private static readonly HashSet<int> _placedActive = [];
++
++    /// <summary>
++    /// Ends placed buffs from the cooler that were turned off or whose cooler is gone. Buffs from a real station last longer and are kept.
++    /// </summary>
++    public static void RemoveEndedPlacedBuffs(Player player)
++    {
++        foreach (int buff in _placedGiven)
++        {
++            if (_placedActive.Contains(buff))
++                continue;
++            int index = player.FindBuffIndex(buff);
++            if (index >= 0 && player.buffTime[index] <= 2)
++                player.DelBuff(index);
++        }
++        _placedGiven.IntersectWith(_placedActive);
++        _placedActive.Clear();
++    }
++
++    public override void PreSaveAndQuit()
++    {
++        // so they aren't saved with the player and carried into another world
++        _placedActive.Clear();
++        RemoveEndedPlacedBuffs(Main.LocalPlayer);
++    }
++
++    private static void ApplyPlacedBuff(Player player, int buff)
++    {
++        player.FargoMutant().ActivePotions.Add(buff);
++        if (!IsToggledOn(player, buff))
++            return;
++
++        if (!player.HasBuff(buff))
++            _placedGiven.Add(buff);
++        _placedActive.Add(buff);
++        GiveBuff(player, buff, 2);
++        // These two heal through the scenery check, their buffs only show an icon. The check itself resets this regularly.
++        if (buff == BuffID.Campfire)
++            Player.SceneMetrics.HasCampfire = true;
++        else if (buff == BuffID.HeartLamp)
++            Player.SceneMetrics.HasHeartLantern = true;
++    }
++
++    private static int FoodTier(int buff) => buff switch
++    {
++        BuffID.WellFed3 => 3,
++        BuffID.WellFed2 => 2,
++        BuffID.WellFed => 1,
++        _ => 0
++    };
++
++    private static void ApplyFood(Player player, int buff)
++    {
++        for (int i = 0; i < Player.MaxBuffs; i++)
++        {
++            if (player.buffTime[i] <= 0 || !BuffID.Sets.IsFedState[player.buffType[i]] || FoodTier(player.buffType[i]) < FoodTier(buff))
++                continue;
++            // Something at least as good was eaten already, keep it
++            if (player.buffTime[i] < 2)
++                player.buffTime[i] = 2;
++            return;
++        }
++        GiveBuff(player, buff, 2);
++    }
++
+     public static void EmptyBag()
+     {
+         _potions.Clear();
+diff --git a/Common/Systems/PotionToggleBackend.cs b/Common/Systems/PotionToggleBackend.cs
+index 0a0de8dd2c5d2a1104144c1f3ce4c5714234e4a4..6e0e482d0e990f66a76f63b6aec5e5fdb37a17d3 100644
+--- a/Common/Systems/PotionToggleBackend.cs
++++ b/Common/Systems/PotionToggleBackend.cs
+@@ -56,7 +56,7 @@ public override void TryLoad()
+                     {
+                         key = itemID.ToString();
+                     }
+-                    else if (ContentSamples.ItemsByType[i] is Item item && item.ModItem is ModItem modItem)
++                    else if (ContentSamples.ItemsByType[itemID] is Item item && item.ModItem is ModItem modItem)
+                     {
+                         key = modItem.FullName;
+                     }
+@@ -97,7 +97,7 @@ public override void Save()
+                     {
+                         key = itemID.ToString();
+                     }
+-                    else if (ContentSamples.ItemsByType[i] is Item item && item.ModItem is ModItem modItem)
++                    else if (ContentSamples.ItemsByType[itemID] is Item item && item.ModItem is ModItem modItem)
+                     {
+                         key = modItem.FullName;
+                     }
+diff --git a/Common/Systems/PotionToggleLoader.cs b/Common/Systems/PotionToggleLoader.cs
+index 8bf8e6419056d9118680020b2ff6234c09f30b40..665ad1197436b20d93e2303c1a159143a9f13437 100644
+--- a/Common/Systems/PotionToggleLoader.cs
++++ b/Common/Systems/PotionToggleLoader.cs
+@@ -1,5 +1,4 @@
+-﻿using Fargowiltas.Content.Items.Summons;
+-using System;
++﻿using System;
+ using System.Collections.Generic;
+ using System.Linq;
+ using Terraria;
+@@ -23,9 +22,10 @@ public override void PostSetupContent()
+         for (int i = 0; i < ContentSamples.ItemsByType.Count; i++)
+         {
+             Item item = ContentSamples.ItemsByType[i];
+-            if (item.buffTime >= 60 * 60 * 2 && item.ModItem is not BaseSpawnBooster)
++            int buff = PotionBagSystem.StoredBuff(item);
++            if (buff > 0)
+             {
+-                RegisterToggle(new PotionToggle(i, item.buffType));
++                RegisterToggle(new PotionToggle(i, buff));
+             }
+         }
+     }
 diff --git a/Common/Systems/Recipes/BannerRecipeSystem.cs b/Common/Systems/Recipes/BannerRecipeSystem.cs
 index 0427d4c58ba7c5dca405888047f5fd4141b954e4..96ba6bc84d0cd4120fca448e21736d841b7d593d 100644
 --- a/Common/Systems/Recipes/BannerRecipeSystem.cs
@@ -693,10 +1065,23 @@ index f949b96065c28b04f02c67d31d262dd024b17c30..42259abdc2920ac829747266cefa1cf4
                      if (!Main.dedServ)
                      {
 diff --git a/Content/Items/FargoGlobalItem.cs b/Content/Items/FargoGlobalItem.cs
-index 0a1cf7f67f268a23aaf8335a6b0a4056ae916906..947b5d7ad4de092285b4cd004aab0b69aa1f1e27 100644
+index 0a1cf7f67f268a23aaf8335a6b0a4056ae916906..470b1612e3d8ef9482ddfcccc787431cd8cb1d36 100644
 --- a/Content/Items/FargoGlobalItem.cs
 +++ b/Content/Items/FargoGlobalItem.cs
-@@ -779,7 +779,7 @@ public override void NetReceive(Item item, BinaryReader reader)
+@@ -272,6 +272,12 @@ public override void ModifyTooltips(Item item, List<TooltipLine> tooltips)
+                 }*/
+             }
+ 
++            if (FargoServerConfig.Instance.PotionCooler && PotionBagSystem.IsPlacedBuff(item))
++            {
++                line = new TooltipLine(Mod, "TooltipCooler", $"[s:Fargowiltas/InfinitePotions] [c/AAAAAA:{ExpandedTooltipLoc("PlacedBuffCooler")}]");
++                tooltips.Add(line);
++            }
++
+             if (fargoServerConfig.PermanentStationsNearby && FargoItemSets.BuffStation[item.type] != -1)
+             {
+                 string text = "";
+@@ -779,7 +785,7 @@ public override void NetReceive(Item item, BinaryReader reader)
          FromEnchantedTree = reader.ReadBoolean();
          base.NetReceive(item, reader);
      }
@@ -705,7 +1090,7 @@ index 0a1cf7f67f268a23aaf8335a6b0a4056ae916906..947b5d7ad4de092285b4cd004aab0b69
      {
          if (RecipeGroupAnimationItems != null)
          {
-@@ -806,7 +806,7 @@ public override bool PreDrawInInventory(Item item, SpriteBatch spriteBatch, Vect
+@@ -806,7 +812,7 @@ public override bool PreDrawInInventory(Item item, SpriteBatch spriteBatch, Vect
              Texture2D texture = ModContent.Request<Texture2D>("Fargowiltas/Assets/Symbols/Infinity").Value;
              Main.EntitySpriteDraw(texture, position + new Vector2(14f, -16f) * scale, null, Color.White, 0, texture.Size() * 0.5f, scale, SpriteEffects.None, 0);
          }
@@ -1021,7 +1406,7 @@ index 8b331745eeccf8f91f7c6d1a04c5435b6463fd0c..92e952beba23f31d635591ad91fa2f50
          if (Main.sundialCooldown == 0)
          {
 diff --git a/Content/Items/Misc/PotionCooler.cs b/Content/Items/Misc/PotionCooler.cs
-index 6f8050028f421428f8aac83ee62a4f5cad71f3e4..63047684c50938dd5f7b6a1bfbcdc629a1712ca1 100644
+index 6f8050028f421428f8aac83ee62a4f5cad71f3e4..c088162c412788ea6e589c73d8aad4f09b910a5f 100644
 --- a/Content/Items/Misc/PotionCooler.cs
 +++ b/Content/Items/Misc/PotionCooler.cs
 @@ -35,8 +35,6 @@ public override void SetStaticDefaults()
@@ -1033,7 +1418,29 @@ index 6f8050028f421428f8aac83ee62a4f5cad71f3e4..63047684c50938dd5f7b6a1bfbcdc629
          Item.value = Item.buyPrice(gold: 1);
          Item.rare = ItemRarityID.Green;
          Item.useAnimation = 10;
-@@ -106,7 +104,7 @@ public override void ModifyTooltips(List<TooltipLine> tooltips)
+@@ -70,19 +68,14 @@ public override void RightClick(Player player)
+         if (Main.LocalPlayer == player)
+         {
+             Item item = Main.mouseItem;
+-            bool cantInput = item.IsAir || item.buffType == 0 || item.buffTime < 60 * 60 * 2 || item.ModItem is BaseSpawnBooster;
++            bool cantInput = PotionBagSystem.StoredBuff(item) == 0;
+             if (!cantInput)
+             {
+-                if (PotionBagSystem.CanConsumePotion(item.type, item.stack, out int consumeAmount, out int leftover))
++                if (PotionBagSystem.TryStore(item))
+                 {
+-                    item.stack = leftover;
+                     SoundEngine.PlaySound(StorePotion with { Volume = 0.6f});
+                     inputInterpolant = 30;
+                     PotionBagUI.NeedsPotionListBuilding = true;
+-                    if (Main.netMode == NetmodeID.MultiplayerClient)
+-                        FargoNet.AddPotionToPotionBag(item.type, consumeAmount);
+-                    else
+-                        PotionBagSystem.AddPotion(item.type, consumeAmount);
+                 }
+             }
+             else
+@@ -106,7 +99,7 @@ public override void ModifyTooltips(List<TooltipLine> tooltips)
          base.ModifyTooltips(tooltips);
      }
  
@@ -1042,7 +1449,7 @@ index 6f8050028f421428f8aac83ee62a4f5cad71f3e4..63047684c50938dd5f7b6a1bfbcdc629
      {
          Asset<Texture2D> texture = TextureAssets.Item[Type];
          Rectangle drawFrame = texture.Frame(1, 2, 0, PotionBagSystem.AnyCompletedPotions ? 1 : 0);
-@@ -123,7 +121,7 @@ public override bool PreDrawInInventory(SpriteBatch sb, Vector2 position, Rectan
+@@ -123,10 +116,10 @@ public override bool PreDrawInInventory(SpriteBatch sb, Vector2 position, Rectan
      }
  
      public float inputInterpolant;
@@ -1050,7 +1457,29 @@ index 6f8050028f421428f8aac83ee62a4f5cad71f3e4..63047684c50938dd5f7b6a1bfbcdc629
 +    public override void PostDrawInInventory(SpriteBatch sb, Vector2 position, Rectangle frame, Color drawColor, Color itemColor, Vector2 origin, float scale, SpriteEffects spriteEffects)
      {
          Item item = Main.mouseItem;
-         bool cantInput = item.IsAir || item.buffType == 0 || item.buffTime < 60 * 60 * 2 || item.ModItem is BaseSpawnBooster;
+-        bool cantInput = item.IsAir || item.buffType == 0 || item.buffTime < 60 * 60 * 2 || item.ModItem is BaseSpawnBooster;
++        bool cantInput = PotionBagSystem.StoredBuff(item) == 0;
+ 
+         PotionBagSystem.TryGetCount(item.type, out int count);
+         if (!cantInput)
+@@ -134,13 +127,14 @@ public override void PostDrawInInventory(SpriteBatch sb, Vector2 position, Recta
+             bool hoveringCoolor = Main.HoverItem?.type == ModContent.ItemType<PotionCooler>();
+ 
+             int adjustedCount = count + (hoveringCoolor ? item.stack : 0);
+-            adjustedCount = (int)MathHelper.Clamp(adjustedCount, 0, PotionBagSystem.MaxPotions);
+-            string potionCount = adjustedCount + "/" + PotionBagSystem.MaxPotions;
++            int required = PotionBagSystem.RequiredAmount(item.type);
++            adjustedCount = (int)MathHelper.Clamp(adjustedCount, 0, required);
++            string potionCount = adjustedCount + "/" + required;
+             Vector2 textSize = FontAssets.ItemStack.Value.MeasureString(potionCount);
+             Vector2 textPosition = position + new Vector2(-8 - (textSize.X / potionCount.Length + 1), 8);
+             Color colorToUse = hoveringCoolor ? Color.LimeGreen : Color.White;
+ 
+-            if (count >= PotionBagSystem.MaxPotions && hoveringCoolor)
++            if (count >= required && hoveringCoolor)
+             {
+                 Texture2D bigCross = ModContent.Request<Texture2D>("Fargowiltas/Assets/Textures/UI/BigCross", AssetRequestMode.ImmediateLoad).Value;
+                 Rectangle xFrame = bigCross.Frame();
 diff --git a/Content/Items/Misc/PylonCleaner.cs b/Content/Items/Misc/PylonCleaner.cs
 index 843eaac8bc67d5cb0b3ceeb91c84103ea76f5cb6..68dfe16f49a6c2b9c9dc50af830de22aaf46675f 100644
 --- a/Content/Items/Misc/PylonCleaner.cs
@@ -1679,7 +2108,7 @@ index 2c8cd7399b7f393367f2772cabd3a967f092b35d..c1056ae6b0414602a96c66b5c078abdb
          Item.useTurn = true;
          Item.autoReuse = true;
 diff --git a/Content/Items/Tiles/FargoGlobalTile.cs b/Content/Items/Tiles/FargoGlobalTile.cs
-index f6c6363872707db0529d90ca4acbc7d97943a33e..4c29a8b55d422016d14ef88006c61b7db0ba5569 100644
+index f6c6363872707db0529d90ca4acbc7d97943a33e..001ce6b4419c0a1c91a4c11529687fd720252c85 100644
 --- a/Content/Items/Tiles/FargoGlobalTile.cs
 +++ b/Content/Items/Tiles/FargoGlobalTile.cs
 @@ -1,3 +1,4 @@
@@ -1687,7 +2116,35 @@ index f6c6363872707db0529d90ca4acbc7d97943a33e..4c29a8b55d422016d14ef88006c61b7d
  using Fargowiltas.Common.Configs;
  using Fargowiltas.Common.Systems.Collections;
  using Microsoft.Xna.Framework;
-@@ -264,6 +265,24 @@ internal static Point16 FindChestTopLeft(int x, int y, bool destroy)
+@@ -130,8 +131,12 @@ public override void NearbyEffects(int i, int j, int type, bool closer)
+ 
+                 if (replaceTorch)
+                 {
+-                    //int style = 0;
+-                    int correctTorch = player.BiomeTorchHoldStyle(type);
++                    // BiomeTorchHoldStyle works on item types: given the tile type (4) it returned 4, the purple torch style
++                    int torchTile = TileID.Torches;
++                    int correctTorch = 0;
++                    player.BiomeTorchPlaceStyle(ref torchTile, ref correctTorch);
++                    if (torchTile != TileID.Torches) // a modded biome's own torch tile
++                        correctTorch = torch;
+ 
+                     if (correctTorch == (int)TorchStyle.Demon)
+                         correctTorch = (int)TorchStyle.Bone; //because bone gives bonus in hell but demon doesnt????
+@@ -145,7 +150,11 @@ public override void NearbyEffects(int i, int j, int type, bool closer)
+                         WorldGen.KillTile(i, j, noItem: true);
+                         WorldGen.PlaceTile(i, j, TileID.Torches, false, false, player.whoAmI, correctTorch);
+                         if (Main.netMode == NetmodeID.MultiplayerClient)
+-                            NetMessage.SendData(MessageID.TileManipulation, -1, -1, null, 1, i, j, TileID.Torches);
++                            {
++                            // the server has to remove the old torch first, and needs the style, or it keeps a different torch
++                            NetMessage.SendData(MessageID.TileManipulation, -1, -1, null, 4, i, j);
++                            NetMessage.SendData(MessageID.TileManipulation, -1, -1, null, 1, i, j, TileID.Torches, correctTorch);
++                        }
+                     }
+                 }
+             }
+@@ -264,6 +273,24 @@ internal static Point16 FindChestTopLeft(int x, int y, bool destroy)
          return Point16.NegativeOne;
      }
  
@@ -2388,8 +2845,209 @@ index c640a90850a7660d175a42b54f0c21d78beb3a39..7b99b347267f31b885fa96e068f90c2d
      /// <summary>
      /// Allows you to draw thing behind this item slot, or to modify the way this item slot is drawn. Return <see langword="false"/> to prevent the default drawing of this item slot.
      /// <para/> Returns <see langword="true"/> by default.
+diff --git a/Content/UI/PotionBag/PotionBagUI.cs b/Content/UI/PotionBag/PotionBagUI.cs
+index 716caf8cbb0d1f082a1ebd8636f0635c28d8bfdb..c2acf3b922b78992c238030fbe6a24cfa2434de8 100644
+--- a/Content/UI/PotionBag/PotionBagUI.cs
++++ b/Content/UI/PotionBag/PotionBagUI.cs
+@@ -1,7 +1,6 @@
+ using Fargowiltas.Assets.Textures;
+ using Fargowiltas.Common.Systems;
+ using Fargowiltas.Content.Items.Misc;
+-using Fargowiltas.Content.Items.Summons;
+ using Microsoft.Xna.Framework;
+ using Microsoft.Xna.Framework.Graphics;
+ using ReLogic.Content;
+@@ -87,7 +86,9 @@ public override void Update(GameTime gameTime)
+ 
+         if (Main.LocalPlayer.FargoMutant().NeedRefreshCooler)
+         {
+-            RebuildPanel();
++            // Only the contents changed. Rebuilding the whole window would clear the search and jump back to the top.
++            RebuildList();
++            SwapItem(AddSlot.Item);
+             Main.LocalPlayer.FargoMutant().NeedRefreshCooler = false;
+         }
+ 
+@@ -95,6 +96,20 @@ public override void Update(GameTime gameTime)
+         BackPanel.Top.Set((Main.ScreenSize.Y - BackHeight) / 2f, 0f);
+     }
+ 
++    public override void Draw(SpriteBatch spriteBatch)
++    {
++        base.Draw(spriteBatch);
++
++        // The inventory is handled after this window. Without this a click here also presses its buttons underneath, which can close everything.
++        if (BackPanel != null && BackPanel.ContainsPoint(Main.MouseScreen))
++        {
++            if (Main.mouseLeft)
++                Main.mouseLeftRelease = false;
++            if (Main.mouseRight)
++                Main.mouseRightRelease = false;
++        }
++    }
++
+     public override void OnOpen()
+     {
+         RebuildPanel();
+@@ -114,22 +129,14 @@ public override void OnClose()
+     /// </summary>
+     void TryConsumePotion()
+     {
+-        Item item = AddSlot.Item.Clone();
+-        if (item.IsAir || item.buffType == 0 || item.buffTime < 60 * 60 * 2 || item.ModItem is BaseSpawnBooster)
+-            return;
+-
+-        if (PotionBagSystem.CanConsumePotion(item.type, item.stack, out int amountToConsume, out int leftOvers))
++        int type = AddSlot.Item.type;
++        if (PotionBagSystem.TryStore(AddSlot.Item))
+         {
+-            AddSlot.Item.stack = leftOvers;
+             SoundEngine.PlaySound(PotionCooler.StorePotion with { Volume = 0.6f });
+-            if (leftOvers >= 0)
++            if (!PotionBagSystem.PotionRequiresMore(type, out _))
+             {
+                 SoundEngine.PlaySound(SoundID.Unlock);
+             }
+-            if (Main.netMode == NetmodeID.MultiplayerClient)
+-                FargoNet.AddPotionToPotionBag(item.type, amountToConsume);
+-            else
+-                PotionBagSystem.AddPotion(item.type, amountToConsume);
+             RebuildList();
+             SwapItem(AddSlot.Item);
+         }
+@@ -188,13 +195,13 @@ void RebuildPanel()
+         PotionPanel.Height.Set(88 * 5 + 2, 0f);
+         PotionPanel.OverflowHidden = true;
+ 
+-        RebuildList();
+-
+         SearchBar = new UISearchBar(BackWidth - 30, 26);
+         SearchBar.Left.Set(4, 0);
+         SearchBar.Top.Set(90, 0);
+         SearchBar.OnTextChange += SearchBar_OnTextChange;
+ 
++        RebuildList();
++
+         var scrollbar = new UIScrollbar();
+         scrollbar.Width.Set(20f, 0);
+         scrollbar.Height.Set(88 * 5 + 2, 0);
+@@ -233,7 +240,7 @@ void RebuildList()
+         var items = new List<UIElement>();
+         foreach (var potion in PotionBagSystem.Potions.Where(p => SearchMatches(new Item(p.Key.Type).Name.Split(' '))))
+         {
+-            var newItem = new PotionDisplayPanel(potion.Key.Type, potion.Value, new Item(potion.Key.Type).buffType);
++            var newItem = new PotionDisplayPanel(potion.Key.Type, potion.Value, PotionBagSystem.StoredBuff(potion.Key.Type));
+             newItem.Left.Set(0f, (index % 4) / 4f);
+             newItem.Top.Set(90 * MathF.Floor(index / 4f), 0f);
+             items.Add(newItem);
+@@ -277,8 +284,8 @@ public PotionDisplayPanel(int type, int count, int buffType)
+         internal static string GetHoverText(int itemID, int count)
+         {
+             PotionBagSystem.TryGetCount(itemID, out count);
+-            int buffType = new Item(itemID).buffType;
+-            float percent = MathF.Min(MathF.Round((float)count / PotionBagSystem.MaxPotions * 100, 2), 100);
++            int buffType = PotionBagSystem.StoredBuff(itemID);
++            float percent = MathF.Min(MathF.Round((float)count / PotionBagSystem.RequiredAmount(itemID) * 100, 2), 100);
+             string display = $"[i:{itemID}] {Lang.GetItemNameValue(itemID)} {PotionBagUI.GetCoolerText("Progress", [percent])}";
+             if (percent >= 100)
+             {
+@@ -319,14 +326,14 @@ public override int CompareTo(object obj)
+ 
+         void RebuildItem()
+         {
+-            var slot = new InnerDisplaySlot(Count);
++            var slot = new InnerDisplaySlot(Count, PotionBagSystem.RequiredAmount(type));
+             slot.CreateItem(new Item(type));
+             slot.Unchangable = true;
+             slot.HAlign = 0.5f;
+             Append(slot);
+ 
+             float top = 56f;
+-            if (Count < PotionBagSystem.MaxPotions)
++            if (Count < PotionBagSystem.RequiredAmount(type))
+             {
+                 PotionProgressBar bar = new(type, Count, buffType);
+                 bar.Height.Set(20f, 0f);
+@@ -369,7 +376,7 @@ protected override void DrawSelf(SpriteBatch spriteBatch)
+                 Vector2 lineOrigin = lineFrame.Size() - new Vector2(lineFrame.Size().X, lineFrame.Size().Y / 2f);
+                 Vector2 horizScale = new Vector2(0.03f, (GetDimensions().Width / lineFrame.Height) - 2f);
+                 Vector2 vertScale = new Vector2(0.03f, (GetDimensions().Height / lineFrame.Height) - 2f);
+-                Color baseColor = Color.Lerp(Color.White, Count >= PotionBagSystem.MaxPotions ? Color.Green : Color.Red, 0.4f);
++                Color baseColor = Color.Lerp(Color.White, Count >= PotionBagSystem.RequiredAmount(type) ? Color.Green : Color.Red, 0.4f);
+                 Color color = baseColor * 0.7f;
+ 
+                 spriteBatch.Draw(line.Value, GetDimensions().Position() + new Vector2(2, GetDimensions().Height / 2f), lineFrame, color, 0f, lineOrigin, vertScale, SpriteEffects.None, 0f);
+@@ -380,9 +387,10 @@ protected override void DrawSelf(SpriteBatch spriteBatch)
+             }
+         }
+ 
+-        private class InnerDisplaySlot(int count) : FargoItemSlot
++        private class InnerDisplaySlot(int count, int required) : FargoItemSlot
+         {
+             int Count = count;
++            int Required = required;
+ 
+             private static Asset<Texture2D> Lock = Main.Assets.Request<Texture2D>("Images/UI/Workshop/PublicityPrivate");
+             public override void PostDrawSelf(SpriteBatch spriteBatch)
+@@ -390,7 +398,7 @@ public override void PostDrawSelf(SpriteBatch spriteBatch)
+                 base.PostDrawSelf(spriteBatch);
+ 
+                 // locked
+-                if (Count < PotionBagSystem.MaxPotions)
++                if (Count < Required)
+                 {
+                     Vector2 pos = GetDimensions().Position() + new Vector2(GetDimensions().Width - (0.75f * Lock.Size().X / 2f), 0.75f * Lock.Size().Y / 2f) + Vector2.One;
+                     spriteBatch.Draw(Lock.Value, pos, Lock.Frame(), Color.White, 0f, Lock.Size() / 2f, 0.75f, SpriteEffects.None, 0f);
+@@ -409,7 +417,7 @@ public PotionProgressBar(int id, int count, int buffID)
+                 this.count = count;
+                 this.buffID = buffID;
+ 
+-                var text = new UIText($"{count}/{PotionBagSystem.MaxPotions}");
++                var text = new UIText($"{count}/{PotionBagSystem.RequiredAmount(id)}");
+                 text.Width = text.Height = new StyleDimension(0f, 1f);
+                 text.TextOriginX = text.TextOriginY = 0.5f;
+                 Append(text);
+@@ -421,9 +429,9 @@ protected override void DrawSelf(SpriteBatch spriteBatch)
+                 Vector2 pos = GetDimensions().Position();
+                 Rectangle frame = texture.Frame();
+                 Vector2 fullScale = new(GetDimensions().Width, GetDimensions().Height / Main.screenHeight);
+-                Vector2 partScale = new(((float)count / PotionBagSystem.MaxPotions) * GetDimensions().Width, GetDimensions().Height / Main.screenHeight);
++                Vector2 partScale = new(((float)count / PotionBagSystem.RequiredAmount(id)) * GetDimensions().Width, GetDimensions().Height / Main.screenHeight);
+ 
+-                Color fillColor = Color.Lerp(Color.Red, Color.Green, (float)count / MaxPotions);
++                Color fillColor = Color.Lerp(Color.Red, Color.Green, (float)count / PotionBagSystem.RequiredAmount(id));
+ 
+                 spriteBatch.Draw(texture.Value, pos, frame, Color.DimGray, 0f, Vector2.Zero, fullScale, SpriteEffects.None, 0f);
+                 spriteBatch.Draw(texture.Value, pos, frame, fillColor, 0f, Vector2.Zero, partScale, SpriteEffects.None, 0f);
+@@ -607,7 +615,7 @@ public PotionAddSlot()
+ 
+         }
+ 
+-        public override bool CanAcceptItem(Item item) => item.buffType > 0 && item.buffTime >= 60 * 60 * 2 && item.ModItem is not BaseSpawnBooster;
++        public override bool CanAcceptItem(Item item) => PotionBagSystem.StoredBuff(item) > 0;
+ 
+         public override void OnItemSwap(ref Item oldItem, ref Item newItem)
+         {
+@@ -687,7 +695,7 @@ void BuildPanel()
+             itemName.Width.Set(0f, 1f);
+ 
+             string displayText = "";
+-            if (Count >= 30)
++            if (Count >= PotionBagSystem.RequiredAmount(item.type))
+             {
+                 displayText += GetCoolerText("Maxed");
+             }
+@@ -695,7 +703,7 @@ void BuildPanel()
+             {
+                 PotionBagSystem.CanConsumePotion(item.type, item.stack, out int consumeAmount, out int leftovers);
+ 
+-                displayText += GetCoolerText("Completion", [PotionBagSystem.MaxPotions - Count]);
++                displayText += GetCoolerText("Completion", [PotionBagSystem.RequiredAmount(item.type) - Count]);
+ 
+                 var convert = new UIText($"{item.stack} > {Math.Max(leftovers, 0)}", 0.75f);
+                 convert.HAlign = 0.5f;
 diff --git a/Fargowiltas.cs b/Fargowiltas.cs
-index 00f2734b4ca78b07f6f0c6cb8c2236feb5344c98..8a3ee86dbc30a929252d2102be1f7ba7ec26f4b2 100644
+index 00f2734b4ca78b07f6f0c6cb8c2236feb5344c98..d3b5b3c2a56ea438b15ddfc7b8560d5c2248cb06 100644
 --- a/Fargowiltas.cs
 +++ b/Fargowiltas.cs
 @@ -504,6 +504,7 @@ internal enum PacketID : byte
@@ -2409,7 +3067,13 @@ index 00f2734b4ca78b07f6f0c6cb8c2236feb5344c98..8a3ee86dbc30a929252d2102be1f7ba7
                              FargowiltasDetours.BetsyEggUsed = false;
                              NetMessage.SendData(MessageID.WorldData);
                          }
-@@ -769,6 +770,9 @@ public override void HandlePacket(BinaryReader reader, int whoAmI)
+@@ -764,11 +765,13 @@ public override void HandlePacket(BinaryReader reader, int whoAmI)
+                         int count = reader.ReadInt32();
+                         if (Main.dedServ)
+                         {
+-                            PotionBagSystem.AddPotion(id, count);
+-                            NetMessage.SendData(MessageID.WorldData);
++                            PotionBagSystem.ReceiveStore(id, count, whoAmI);
                          }
                      }
                      break;
@@ -2515,6 +3179,99 @@ index dfa0f4a0730894dfea8ef537c2dcd88e6e0ee70a..fb91f41eb76768f3b1ed3b27f32d2355
      }
  }
  /// <summary>
+diff --git a/Localization/en-US/Mods.Fargowiltas.ExpandedTooltips.hjson b/Localization/en-US/Mods.Fargowiltas.ExpandedTooltips.hjson
+index 06b40a12152d819e9da996dffb27faf39949cd1f..5f8badde511a2463b858366fd7d3cef18c0327d8 100644
+--- a/Localization/en-US/Mods.Fargowiltas.ExpandedTooltips.hjson
++++ b/Localization/en-US/Mods.Fargowiltas.ExpandedTooltips.hjson
+@@ -12,6 +12,7 @@ Lures3: Fires 3 lures at once
+ Lures5: Fires 5 lures at once
+ AutoTorch: Automatically swaps placed torches to boost luck
+ TrueTorchLuck: Obeys true torch luck when replacing torches, which may differ from default choices
++PlacedBuffCooler: Unlimited buff when stored in the Potion Cooler
+ UnlimitedBuff30: Unlimited buff at {0} stack in inventory, portable storage or Potion Cooler
+ UnlimitedUse30: Unlimited use at 30 stack
+ PermanentEffectNearby: Permanently provides {0} buff to nearby players when placed
+diff --git a/Localization/en-US/Mods.Fargowiltas.Items.hjson b/Localization/en-US/Mods.Fargowiltas.Items.hjson
+index 3f0802bc4aae821b3c8a9a4a488949aef59dbfca..3158a60ee20966235aed6c1497004e2d7221c913 100644
+--- a/Localization/en-US/Mods.Fargowiltas.Items.hjson
++++ b/Localization/en-US/Mods.Fargowiltas.Items.hjson
+@@ -1548,8 +1548,8 @@ PotionCooler: {
+ 		Works from the inventory
+ 		<right> to open
+ 		<right> in the inventory while holding a potion to directly deposit it into the cooler
+-		Stores potions and grants you their buffs
+-		Potions stored within are shared between all players
++		Stores potions, food and placed buffs like Slice of Cake
++		Everyone in the world gets the buffs while one player carries a cooler
+ 		Toggles are not shared between players
+ 		'Cracking open a cold one'
+ 		'''
+diff --git a/Localization/pt-BR/Mods.Fargowiltas.ExpandedTooltips.hjson b/Localization/pt-BR/Mods.Fargowiltas.ExpandedTooltips.hjson
+index 0a2d89afa7ef4a4687f5c905cc1754c3aba152a2..875d865d038e1136e7f88172d6623b61a4f28ecc 100644
+--- a/Localization/pt-BR/Mods.Fargowiltas.ExpandedTooltips.hjson
++++ b/Localization/pt-BR/Mods.Fargowiltas.ExpandedTooltips.hjson
+@@ -12,6 +12,7 @@ Lures3: Essa vara lança 3 iscas
+ Lures5: Essa vara lança 5 iscas
+ AutoTorch: Automaticamente troca as tochas posicionadas para impulsionar sua sorte
+ TrueTorchLuck: Obedece a verdadeira sorte da tocha quando trocando tochas, o que pode diferir das escolhas normais
++// PlacedBuffCooler: Unlimited buff when stored in the Potion Cooler
+ UnlimitedBuff30: Buff ilimitado quando 30 são obtidos de uma vez no invet�rio, Porquinho, ou Cofre
+ UnlimitedUse30: Uso ilimitado quando 30 são obtidos de uma vez
+ PermanentEffectNearby: Permanentemente providencia o efeito para jogadores pr�ximos ao ser posicionado
+diff --git a/Localization/pt-BR/Mods.Fargowiltas.Items.hjson b/Localization/pt-BR/Mods.Fargowiltas.Items.hjson
+index 2e4722eb561d4e24e85c40d883f7883725f3f4c5..1ceca594371b329650d5e946b99135087a60d9bb 100644
+--- a/Localization/pt-BR/Mods.Fargowiltas.Items.hjson
++++ b/Localization/pt-BR/Mods.Fargowiltas.Items.hjson
+@@ -1600,8 +1600,8 @@ PotionCooler: {
+ 		Works from the inventory
+ 		<right> to open
+ 		<right> in the inventory while holding a potion to directly deposit it into the cooler
+-		Stores potions and grants you their buffs
+-		Potions stored within are shared between all players
++		Stores potions, food and placed buffs like Slice of Cake
++		Everyone in the world gets the buffs while one player carries a cooler
+ 		Toggles are not shared between players
+ 		'Cracking open a cold one'
+ 		''' */
+diff --git a/Localization/ru-RU/Mods.Fargowiltas.ExpandedTooltips.hjson b/Localization/ru-RU/Mods.Fargowiltas.ExpandedTooltips.hjson
+index 065e22d451549cb3a61d3e3cef2558f47154bdca..d35a43735eecee4df3228c2e50f8386b5e0fcf8e 100644
+--- a/Localization/ru-RU/Mods.Fargowiltas.ExpandedTooltips.hjson
++++ b/Localization/ru-RU/Mods.Fargowiltas.ExpandedTooltips.hjson
+@@ -12,6 +12,7 @@ Lures3: Эта удочка выпускает 3 крючка
+ Lures5: Эта удочка выпускает 5 крючков
+ AutoTorch: Автоматически меняет факела для дополнительной удачи
+ TrueTorchLuck: Подчиняется истинной удаче факелов при смене факела, что может отличаться от стандартных опций
++// PlacedBuffCooler: Unlimited buff when stored in the Potion Cooler
+ UnlimitedBuff30: Бесконечный эффект, если {0} штук зелий в холодильнике, инвентаре или переносном хранилище
+ UnlimitedUse30: Неограниченное пользование, если есть 30 штук и более
+ PermanentEffectNearby: Навсегда предоставляет усиление «{0}» игрокам поблизости
+diff --git a/Localization/zh-Hans/Mods.Fargowiltas.ExpandedTooltips.hjson b/Localization/zh-Hans/Mods.Fargowiltas.ExpandedTooltips.hjson
+index 61467f5630a4f11f5015bed8bfc680fd3dd73dfc..7179dc04d22c45993a7abc5cef9272d55afec1b5 100644
+--- a/Localization/zh-Hans/Mods.Fargowiltas.ExpandedTooltips.hjson
++++ b/Localization/zh-Hans/Mods.Fargowiltas.ExpandedTooltips.hjson
+@@ -12,6 +12,7 @@ Lures3: 能抛出三条鱼线
+ Lures5: 能抛出五条鱼线
+ AutoTorch: 自动替换已放置的火把来增加运气
+ TrueTorchLuck: 替换火把遵循火把运气，可能会与默认的选择有不同
++// PlacedBuffCooler: Unlimited buff when stored in the Potion Cooler
+ UnlimitedBuff30: 物品栏，猪猪存钱罐或保险箱中的此物品堆叠30个时获得无尽增益
+ UnlimitedUse30: 堆叠30个以上时不消耗
+ PermanentEffectNearby: 放置后为附近的玩家提供永久性增益
+diff --git a/Localization/zh-Hans/Mods.Fargowiltas.Items.hjson b/Localization/zh-Hans/Mods.Fargowiltas.Items.hjson
+index bf6805280f06f183d5dbc385e4873ee5b0bf62fc..713203ff37c8baa652b04bb93dcc70b8aa6921b7 100644
+--- a/Localization/zh-Hans/Mods.Fargowiltas.Items.hjson
++++ b/Localization/zh-Hans/Mods.Fargowiltas.Items.hjson
+@@ -1598,8 +1598,8 @@ PotionCooler: {
+ 		Works from the inventory
+ 		<right> to open
+ 		<right> in the inventory while holding a potion to directly deposit it into the cooler
+-		Stores potions and grants you their buffs
+-		Potions stored within are shared between all players
++		Stores potions, food and placed buffs like Slice of Cake
++		Everyone in the world gets the buffs while one player carries a cooler
+ 		Toggles are not shared between players
+ 		'Cracking open a cold one'
+ 		''' */
 diff --git a/build.txt b/build.txt
 index 7462442f438b0dc0bb091d37edd6594dcac152c0..147799557d0b78dea44cdc1424b27babafa68284 100644
 --- a/build.txt
